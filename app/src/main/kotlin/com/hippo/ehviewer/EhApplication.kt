@@ -19,7 +19,6 @@ package com.hippo.ehviewer
 import android.app.Application
 import android.content.Context
 import android.os.StrictMode
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.runtime.Composer
 import androidx.compose.runtime.tooling.ComposeStackTraceMode
@@ -46,10 +45,8 @@ import com.ehviewer.core.ui.util.initSETConnection
 import com.ehviewer.core.util.LogPriority
 import com.ehviewer.core.util.isAtLeastO
 import com.ehviewer.core.util.isAtLeastP
-import com.ehviewer.core.util.isAtLeastS
 import com.ehviewer.core.util.launchIO
 import com.ehviewer.core.util.logcat
-import com.ehviewer.core.util.withUIContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.hippo.ehviewer.client.EhTagDatabase
@@ -100,12 +97,6 @@ class EhApplication : Application(), SingletonImageLoader.Factory {
         initSETConnection()
         // Initialize Settings on first access
         launchIO {
-            val mode = Settings.theme.value
-            if (!isAtLeastS) {
-                withUIContext {
-                    AppCompatDelegate.setDefaultNightMode(mode)
-                }
-            }
             LogcatLogger.loggers += AndroidLogcatLogger(LibLogPriority.VERBOSE)
             Settings.saveCrashLog.valueFlow().collect {
                 if (it) {

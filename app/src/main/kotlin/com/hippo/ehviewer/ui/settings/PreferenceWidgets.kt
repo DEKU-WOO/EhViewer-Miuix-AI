@@ -115,11 +115,13 @@ fun PreferenceHeader(
     ArrowPreference(
         title = stringResource(title),
         startAction = {
-            // 固定图标占位尺寸并居中，保证不同图标库里 intrinsic 尺寸不同的图标
+            // 固定图标占位尺寸并水平居中，保证不同图标库里 intrinsic 尺寸不同的图标
             // 也能让右侧标题起始横坐标与上下条目严格左对齐
             Box(
-                modifier = Modifier.size(24.dp),
-                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .size(24.dp),
+                contentAlignment = Alignment.TopCenter,
             ) {
                 Icon(
                     imageVector = icon,
@@ -139,8 +141,10 @@ internal fun preferenceStartAction(
 ): (@Composable () -> Unit)? = icon?.let { vector ->
     {
         Box(
-            modifier = Modifier.size(24.dp),
-            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .padding(top = 12.dp)
+                .size(24.dp),
+            contentAlignment = Alignment.TopCenter,
         ) {
             Icon(
                 imageVector = vector,

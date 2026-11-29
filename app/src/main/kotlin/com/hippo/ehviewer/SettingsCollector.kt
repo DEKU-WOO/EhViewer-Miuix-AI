@@ -1,10 +1,7 @@
 package com.hippo.ehviewer
 
-import android.app.UiModeManager
-import androidx.appcompat.app.AppCompatDelegate
 import arrow.core.Either.Companion.catch
 import com.ehviewer.core.preferences.PrefDelegate
-import com.ehviewer.core.util.isAtLeastS
 import com.ehviewer.core.util.logcat
 import com.ehviewer.core.util.withIOContext
 import com.hippo.ehviewer.client.EhEngine
@@ -14,14 +11,12 @@ import com.hippo.ehviewer.ui.keepNoMediaFileStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.launch
 import splitties.init.appCtx
-import splitties.systemservices.uiModeManager
 
 private const val TAG = "SettingsCollector"
 
@@ -38,19 +33,6 @@ suspend fun updateWhenKeepMediaStatusChanges(mediaScan: Boolean) {
             logcat(TAG, it)
         }
     }
-}
-
-suspend fun updateWhenThemeChanges(theme: Int) {
-    delay(100) // Avoid recompose being cancelled
-    if (isAtLeastS) {
-        val mode = when (theme) {
-            AppCompatDelegate.MODE_NIGHT_NO -> UiModeManager.MODE_NIGHT_NO
-            AppCompatDelegate.MODE_NIGHT_YES -> UiModeManager.MODE_NIGHT_YES
-            else -> UiModeManager.MODE_NIGHT_AUTO
-        }
-        uiModeManager.setApplicationNightMode(mode)
-    }
-    AppCompatDelegate.setDefaultNightMode(theme)
 }
 
 fun updateWhenRequestNewsChanges() {

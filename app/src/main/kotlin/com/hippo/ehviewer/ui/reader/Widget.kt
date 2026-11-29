@@ -45,8 +45,10 @@ fun readerGlassCardColors(): CardColors {
 internal fun readerSettingStartAction(icon: ImageVector?): (@Composable () -> Unit)? = icon?.let { vector ->
     {
         Box(
-            modifier = Modifier.size(24.dp),
-            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .padding(top = 12.dp)
+                .size(24.dp),
+            contentAlignment = Alignment.TopCenter,
         ) {
             Icon(
                 imageVector = vector,

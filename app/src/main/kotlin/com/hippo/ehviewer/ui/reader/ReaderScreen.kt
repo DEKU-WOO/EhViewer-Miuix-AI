@@ -90,6 +90,7 @@ import com.hippo.ehviewer.ui.MainActivity
 import com.hippo.ehviewer.ui.Screen
 import com.hippo.ehviewer.ui.screen.asDst
 import com.hippo.ehviewer.ui.theme.EhTheme
+import com.hippo.ehviewer.ui.theme.resolveUseDarkTheme
 import com.hippo.ehviewer.ui.tools.DialogState
 import com.hippo.ehviewer.ui.tools.awaitInputText
 import com.hippo.ehviewer.ui.tools.dialog
@@ -274,6 +275,8 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isExiting: Bool
     val bottomBarVisible = appbarVisible && !settingsSheetOpen
     val isWebtoon by rememberUpdatedState(ReadingModeType.isWebtoon(readingMode))
     val readerBackdrop = rememberBlurBackdrop()
+    val appTheme by Settings.theme.collectAsState()
+    val appUseDarkTheme = resolveUseDarkTheme(appTheme, isSystemInDarkTheme())
     val focusRequester = remember { FocusRequester() }
     CompositionLocalProvider(LocalBackdrop provides readerBackdrop) {
         Box(
@@ -423,56 +426,58 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isExiting: Bool
                         .navigationBarsPadding(),
                 )
             }
-            ReaderAppBars(
-                visible = topBarVisible,
-                bottomBarVisible = bottomBarVisible,
-                title = pageLoader.title,
-                isRtl = readingMode == ReadingModeType.RIGHT_TO_LEFT,
-                showSeekBar = showSeekbar,
-                currentPage = syncState.sliderValue,
-                totalPages = pageLoader.size,
-                onSliderValueChange = syncState::sliderScrollTo,
-                onClickSettings = {
-                    launch {
-                        settingsSheetOpen = true
-                        isColorFilterTab = false
-                        try {
-                            dialog { cont ->
-                                fun dispose() = cont.resume(Unit)
-                                val density = LocalDensity.current
-                                val containerSize = LocalWindowInfo.current.containerSize
-                                val winWidthDp = with(density) { containerSize.width.toDp() }
-                                val winHeightDp = with(density) { containerSize.height.toDp() }
-                                val isShortLandscape = winWidthDp > winHeightDp && winHeightDp < 480.dp
-                                val sheetHeight = if (isShortLandscape) {
-                                    (winHeightDp * 0.78f).coerceAtLeast(240.dp)
-                                } else {
-                                    winHeightDp * 0.52f
-                                }
-                                CompositionLocalProvider(LocalBackdrop provides readerBackdrop) {
-                                    LiquidGlassBottomSheet(
-                                        show = true,
-                                        onDismissRequest = { dispose() },
-                                        enableWindowDim = !isColorFilterTab,
-                                    ) {
-                                        SettingsPager(
-                                            isWebtoon = isWebtoon,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(sheetHeight),
-                                        ) { page ->
-                                            isColorFilterTab = page == 2
+            EhTheme(useDarkTheme = appUseDarkTheme) {
+                ReaderAppBars(
+                    visible = topBarVisible,
+                    bottomBarVisible = bottomBarVisible,
+                    title = pageLoader.title,
+                    isRtl = readingMode == ReadingModeType.RIGHT_TO_LEFT,
+                    showSeekBar = showSeekbar,
+                    currentPage = syncState.sliderValue,
+                    totalPages = pageLoader.size,
+                    onSliderValueChange = syncState::sliderScrollTo,
+                    onClickSettings = {
+                        launch {
+                            settingsSheetOpen = true
+                            isColorFilterTab = false
+                            try {
+                                dialog { cont ->
+                                    fun dispose() = cont.resume(Unit)
+                                    val density = LocalDensity.current
+                                    val containerSize = LocalWindowInfo.current.containerSize
+                                    val winWidthDp = with(density) { containerSize.width.toDp() }
+                                    val winHeightDp = with(density) { containerSize.height.toDp() }
+                                    val isShortLandscape = winWidthDp > winHeightDp && winHeightDp < 480.dp
+                                    val sheetHeight = if (isShortLandscape) {
+                                        (winHeightDp * 0.78f).coerceAtLeast(240.dp)
+                                    } else {
+                                        winHeightDp * 0.52f
+                                    }
+                                    CompositionLocalProvider(LocalBackdrop provides readerBackdrop) {
+                                        LiquidGlassBottomSheet(
+                                            show = true,
+                                            onDismissRequest = { dispose() },
+                                            enableWindowDim = !isColorFilterTab,
+                                        ) {
+                                            SettingsPager(
+                                                isWebtoon = isWebtoon,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(sheetHeight),
+                                            ) { page ->
+                                                isColorFilterTab = page == 2
+                                            }
                                         }
                                     }
                                 }
+                            } finally {
+                                settingsSheetOpen = false
+                                isColorFilterTab = false
                             }
-                        } finally {
-                            settingsSheetOpen = false
-                            isColorFilterTab = false
                         }
-                    }
-                },
-            )
+                    },
+                )
+            }
         }
     }
 }

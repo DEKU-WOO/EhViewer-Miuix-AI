@@ -17,9 +17,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
 import androidx.navigation.NavBackStackEntry
 import com.ehviewer.core.ui.util.ProvideVectorPainterCache
 import com.ehviewer.core.ui.util.SHARED_THUMB_DURATION_MS
@@ -42,7 +44,14 @@ inline fun ComponentActivity.setMiuixContent(crossinline content: @Composable Di
     // 应用内深色设置（theme_2：-1 跟随系统 / 1 浅色 / 2 深色）实时驱动主题，
     // Android 12+ 不经 AppCompatDelegate，必须在此显式解析
     val theme by Settings.theme.collectAsState()
-    EhTheme(useDarkTheme = resolveUseDarkTheme(theme, isSystemInDarkTheme())) {
+    val useDarkTheme = resolveUseDarkTheme(theme, isSystemInDarkTheme())
+    SideEffect {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !useDarkTheme
+            isAppearanceLightNavigationBars = !useDarkTheme
+        }
+    }
+    EhTheme(useDarkTheme = useDarkTheme) {
         ProvideVectorPainterCache {
             val dialogState = remember { DialogState() }
             CompositionLocalProvider(LocalGlobalDialogState provides dialogState) {

@@ -78,7 +78,7 @@ object Settings : DataStorePreferences(null) {
     // Eh
     val gallerySite = intPref("gallery_site_2", 0).observed(::updateWhenGallerySiteChanges)
     val defaultFavSlot = intPref("default_favorite_slot", -2)
-    val theme = intPref("theme_2", -1).observed(::updateWhenThemeChanges)
+    val theme = intPref("theme_2", -1)
     val blackDarkTheme = boolPref("black_dark_theme", false)
     val harmonizeCategoryColor = boolPref("harmonize_category_color", true)
     val launchPage = intPref("launch_page_2", 0)

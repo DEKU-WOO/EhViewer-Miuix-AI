@@ -806,10 +806,10 @@
     <string name="rotation_reverse_portrait">反向竖屏</string>
     <string name="disabled_nav">关闭</string>
     <string name="settings_eh_request_news_timepicker">设置请求新闻页面的时间</string>
-    <string name="dark_theme">深色主题</string>
+    <string name="dark_theme">主题模式</string>
     <string name="dark_theme_follow_system">跟随系统</string>
-    <string name="dark_theme_off">总是关闭</string>
-    <string name="dark_theme_on">总是开启</string>
+    <string name="dark_theme_off">浅色模式</string>
+    <string name="dark_theme_on">深色模式</string>
     <string name="pref_crop_borders">裁剪边缘</string>
     <string name="blocked_image">已屏蔽的图片</string>
     <string name="show_blocked_image">显示已屏蔽的图片</string>

@@ -367,6 +367,7 @@ fun DownloadsTabContent(
             add(
                 DropdownItem(
                     text = "管理标签",
+                    icon = MiuixIcons.Tune,
                     onClick = {
                         launch {
                             while (true) {
@@ -401,6 +402,7 @@ fun DownloadsTabContent(
             add(
                 DropdownItem(
                     text = "默认下载标签",
+                    icon = MiuixIcons.Pin,
                     onClick = {
                         launch {
                             val selected = if (!Settings.hasDefaultDownloadLabel) {
@@ -431,6 +433,7 @@ fun DownloadsTabContent(
         add(
             DropdownItem(
                 text = "分组方式",
+                icon = MiuixIcons.Layers,
                 onClick = {
                     launch {
                         awaitSelectAction(R.string.select_grouping_mode) {
@@ -1178,6 +1181,13 @@ private fun DownloadLabelManagePanel(
                             .padding(horizontal = 12.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Icon(
+                            imageVector = EhIcons.Outlined.Label,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = activeAccentColor(),
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = label,
                             modifier = Modifier.weight(1f),
