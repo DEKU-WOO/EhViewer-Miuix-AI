@@ -353,7 +353,7 @@ fun SimpleMenuPreference(
                 Text(
                     text = summary,
                     style = MiuixTheme.textStyles.body2,
-                    color = if (enabled) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.disabledOnSurfaceVariant,
+                    color = if (enabled) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.disabledOnSurface,
                 )
             }
         }
