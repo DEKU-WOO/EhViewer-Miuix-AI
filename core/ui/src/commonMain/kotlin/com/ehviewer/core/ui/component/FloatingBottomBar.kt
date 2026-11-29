@@ -234,8 +234,8 @@ fun FloatingBottomBar(
     val isLiquidGlassMode = mode == FloatingBottomBarMode.LiquidGlass && backdrop != null && isRuntimeShaderSupported()
     val isBlurMode = mode == FloatingBottomBarMode.Blur && backdrop != null
     val containerColor = if (isLiquidGlassMode) {
-        // 去掉厚实灰色磨砂遮罩，仅保留极轻的暮紫基底 #251A38 / 浅色纯白通透底色，突出水晶玻璃边缘折射质感
-        if (isDark) DreamyPurplePalette.DarkGlassBase.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.12f)
+        // 底栏专属清透水晶底纱：保留轻微主题染色，避免遮罩盖住下层文字与封面。
+        if (isDark) DreamyPurplePalette.DarkGlassBase.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.07f)
     } else {
         colors.containerColor
     }
@@ -467,6 +467,7 @@ fun FloatingBottomBar(
             dampedDragAnimation = dampedDragAnimation,
             colors = colors,
             containerColor = containerColor,
+            isDark = isDark,
             interactiveHighlight = interactiveHighlight,
             tabsBackdrop = tabsBackdrop,
             activeBackdropSampling = activeBackdropSampling,

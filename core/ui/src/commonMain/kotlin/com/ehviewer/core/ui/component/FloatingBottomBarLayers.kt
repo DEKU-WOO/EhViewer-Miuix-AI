@@ -121,12 +121,15 @@ internal fun BottomBarBaseLayer(
                             effects = {
                                 padding = maxOf(padding, 40.dp.toPx())
                                 vibrancy()
-                                blur(4.dp.toPx(), 4.dp.toPx())
+                                blur(5.dp.toPx(), 5.dp.toPx())
                                 lens(
-                                    refractionHeight = 24.dp.toPx(),
-                                    refractionAmount = 24.dp.toPx(),
+                                    refractionHeight = 12.dp.toPx(),
+                                    refractionAmount = 28.dp.toPx(),
                                     depthEffect = true,
                                     chromaticAberration = 0.12f,
+                                    dualBevel = true,
+                                    centerMagnification = 1.04f,
+                                    rimShading = if (isDark) 0.075f else 0.05f,
                                 )
                             },
                             layerBlock = {
@@ -181,6 +184,7 @@ internal fun BottomBarActiveTabsLayer(
     dampedDragAnimation: DampedDragAnimation,
     colors: FloatingBottomBarColors,
     containerColor: Color,
+    isDark: Boolean,
     interactiveHighlight: InteractiveHighlight?,
     tabsBackdrop: LayerBackdrop,
     activeBackdropSampling: Boolean = true,
@@ -206,12 +210,15 @@ internal fun BottomBarActiveTabsLayer(
                         enabled = activeBackdropSampling,
                         effects = {
                             vibrancy()
-                            blur(4.dp.toPx(), 4.dp.toPx())
+                            blur(5.dp.toPx(), 5.dp.toPx())
                             lens(
-                                refractionHeight = 24.dp.toPx(),
-                                refractionAmount = 24.dp.toPx(),
+                                refractionHeight = 12.dp.toPx(),
+                                refractionAmount = 28.dp.toPx(),
                                 depthEffect = true,
                                 chromaticAberration = 0.12f,
+                                dualBevel = true,
+                                centerMagnification = 1.04f,
+                                rimShading = if (isDark) 0.075f else 0.05f,
                             )
                         },
                         onDrawSurface = { drawRect(containerColor) },

@@ -19,12 +19,18 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
  * @param chromaticAberration Strength of the rim chromatic dispersion. `0f` disables the
  *  effect (cheaper non-dispersion shader is used). Typical values: `0.1` for subtle,
  *  `0.2` for Apple-pill-like, `0.3+` for pronounced rainbow halo.
+ * @param dualBevel Whether to use an outer compression and inner reverse-curvature folding curve.
+ * @param centerMagnification Positive-lens magnification in the clear central region.
+ * @param rimShading Strength of the soft inner-reflection shading around both bevels.
  */
 fun BackdropEffectScope.lens(
     refractionHeight: Float,
     refractionAmount: Float,
     depthEffect: Boolean = false,
     chromaticAberration: Float = 0f,
+    dualBevel: Boolean = false,
+    centerMagnification: Float = 1f,
+    rimShading: Float = 0f,
 ) {
     if (!isRuntimeShaderSupported()) return
     if (refractionHeight <= 0f || refractionAmount <= 0f) return
@@ -63,6 +69,9 @@ fun BackdropEffectScope.lens(
         setFloatUniform("refractionHeight", scaledRefractionHeight)
         setFloatUniform("refractionAmount", -scaledRefractionAmount)
         setFloatUniform("depthEffect", if (depthEffect) 1f else 0f)
+        setFloatUniform("dualBevel", if (dualBevel) 1f else 0f)
+        setFloatUniform("centerMagnification", centerMagnification)
+        setFloatUniform("rimShading", rimShading)
         if (dispersionEnabled) {
             setFloatUniform("chromaticAberration", chromaticAberration)
         }
@@ -139,6 +148,35 @@ float2 gradSdRoundedRect(float2 coord, float2 halfSize, float radius) {
 }
 """
 
+private const val ROUNDED_RECT_LENS_OPTICS = """
+float circleMap(float x) {
+    return 1.0 - sqrt(1.0 - x * x);
+}
+
+// 外侧 45% 保持陡峭吃进，内侧 55% 以反向曲率形成第二次柔和折叠。
+float dualBevelMap(float t) {
+    if (t < 0.45) {
+        return circleMap(1.0 - t / 0.45);
+    }
+    float x = clamp((t - 0.45) / 0.55, 0.0, 1.0);
+    return -0.32 * sin(3.14159265 * smoothstep(0.0, 1.0, x));
+}
+
+float2 clearLensCoord(float2 coord, float2 halfSize, float2 offset, float magnification) {
+    float2 center = halfSize - offset;
+    return center + (coord - center) / magnification;
+}
+
+half4 applyLensRim(half4 color, float t, float amount) {
+    float outerX = t / 0.16;
+    float innerX = (t - 0.72) / 0.18;
+    float rim = exp(-outerX * outerX) + 0.45 * exp(-innerX * innerX);
+    float shade = clamp(rim * amount, 0.0, 0.16);
+    color.rgb *= 1.0 - shade;
+    return color;
+}
+"""
+
 private const val ROUNDED_RECT_REFRACTION_SHADER = """
 uniform shader content;
 
@@ -148,12 +186,13 @@ uniform float4 cornerRadii;
 uniform float refractionHeight;
 uniform float refractionAmount;
 uniform float depthEffect;
+uniform float dualBevel;
+uniform float centerMagnification;
+uniform float rimShading;
 
 $ROUNDED_RECT_SDF
 
-float circleMap(float x) {
-    return 1.0 - sqrt(1.0 - x * x);
-}
+$ROUNDED_RECT_LENS_OPTICS
 
 half4 main(float2 coord) {
     float2 halfSize = size * 0.5;
@@ -161,17 +200,20 @@ half4 main(float2 coord) {
     float radius = radiusAt(centeredCoord, cornerRadii);
 
     float sd = sdRoundedRect(centeredCoord, halfSize, radius);
-    if (-sd >= refractionHeight) {
-        return content.eval(coord);
+    float t = clamp(-sd / refractionHeight, 0.0, 1.0);
+    float2 clearCoord = clearLensCoord(coord, halfSize, offset, centerMagnification);
+    if (t >= 1.0) {
+        return content.eval(clearCoord);
     }
-    sd = min(sd, 0.0);
 
-    float d = circleMap(1.0 - -sd / refractionHeight) * refractionAmount;
+    float bevelMap = mix(circleMap(1.0 - t), dualBevelMap(t), dualBevel);
+    float d = bevelMap * refractionAmount;
     float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
     float2 grad = safeNormalize(gradSdRoundedRect(centeredCoord, halfSize, gradRadius) + depthEffect * safeNormalize(centeredCoord));
 
-    float2 refractedCoord = coord + d * grad;
-    return content.eval(refractedCoord);
+    float2 refractedCoord = clearCoord + d * grad;
+    half4 color = content.eval(refractedCoord);
+    return applyLensRim(color, t, rimShading);
 }
 """
 
@@ -184,13 +226,14 @@ uniform float4 cornerRadii;
 uniform float refractionHeight;
 uniform float refractionAmount;
 uniform float depthEffect;
+uniform float dualBevel;
+uniform float centerMagnification;
+uniform float rimShading;
 uniform float chromaticAberration;
 
 $ROUNDED_RECT_SDF
 
-float circleMap(float x) {
-    return 1.0 - sqrt(1.0 - x * x);
-}
+$ROUNDED_RECT_LENS_OPTICS
 
 half4 main(float2 coord) {
     float2 halfSize = size * 0.5;
@@ -198,16 +241,18 @@ half4 main(float2 coord) {
     float radius = radiusAt(centeredCoord, cornerRadii);
 
     float sd = sdRoundedRect(centeredCoord, halfSize, radius);
-    if (-sd >= refractionHeight) {
-        return content.eval(coord);
+    float t = clamp(-sd / refractionHeight, 0.0, 1.0);
+    float2 clearCoord = clearLensCoord(coord, halfSize, offset, centerMagnification);
+    if (t >= 1.0) {
+        return content.eval(clearCoord);
     }
-    sd = min(sd, 0.0);
 
-    float d = circleMap(1.0 - -sd / refractionHeight) * refractionAmount;
+    float bevelMap = mix(circleMap(1.0 - t), dualBevelMap(t), dualBevel);
+    float d = bevelMap * refractionAmount;
     float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
     float2 grad = safeNormalize(gradSdRoundedRect(centeredCoord, halfSize, gradRadius) + depthEffect * safeNormalize(centeredCoord));
 
-    float2 refractedCoord = coord + d * grad;
+    float2 refractedCoord = clearCoord + d * grad;
     float dispersionIntensity = chromaticAberration * ((centeredCoord.x * centeredCoord.y) / (halfSize.x * halfSize.y));
     float2 dispersedCoord = d * grad * dispersionIntensity;
 
@@ -245,6 +290,6 @@ half4 main(float2 coord) {
     color.b += purple.b / 3.0;
     color.a += purple.a / 7.0;
 
-    return color;
+    return applyLensRim(color, t, rimShading);
 }
 """
