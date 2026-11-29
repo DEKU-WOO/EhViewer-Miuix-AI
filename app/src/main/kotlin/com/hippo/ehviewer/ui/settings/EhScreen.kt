@@ -21,9 +21,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerArrayResource
 import androidx.compose.ui.res.stringArrayResource
@@ -34,9 +37,6 @@ import androidx.compose.ui.unit.dp
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.network.EhCookieStore
 import com.ehviewer.core.ui.component.BlurredBar
-import com.ehviewer.core.ui.component.DropdownEntry
-import com.ehviewer.core.ui.component.DropdownItem
-import com.ehviewer.core.ui.component.GlassIconDropdownMenu
 import com.ehviewer.core.ui.component.blurBackdropSource
 import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
@@ -66,7 +66,6 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.datetime.LocalTime
 import moe.tarsin.navigate
 import moe.tarsin.snackbar
-import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -75,10 +74,8 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.glass.glassPopupAnchor
-import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.icon.extended.Album
 import top.yukonga.miuix.kmp.icon.extended.All
 import top.yukonga.miuix.kmp.icon.extended.Contacts
@@ -321,66 +318,39 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                     check(themeEntries.size == themeValues.size)
                     val currentTheme by Settings.theme.collectAsState()
                     val selectedThemeIndex = themeValues.indexOf(currentTheme).coerceAtLeast(0)
-                    val selectedThemeText = themeEntries[selectedThemeIndex]
-                    val themeMenuAnchor = rememberGlassPopupAnchor()
-                    var themeMenuShow by remember { mutableStateOf(false) }
                     val revealController = LocalThemeRevealController.current
                     val isSystemDark = isSystemInDarkTheme()
-                    Box {
-                        BasicComponent(
+                    // 记录主题设置行的根坐标，供跨明暗切换时作为圆形波纹扩散的圆心
+                    var themeRowBounds by remember { mutableStateOf(Rect.Zero) }
+                    Box(
+                        modifier = Modifier.onGloballyPositioned { themeRowBounds = it.boundsInRoot() },
+                    ) {
+                        GlassDropdownPreference(
                             title = stringResource(id = R.string.dark_theme),
+                            items = themeEntries.toList(),
+                            selectedIndex = selectedThemeIndex,
+                            showValue = true,
                             startAction = preferenceStartAction(MiuixIcons.Theme),
-                            endActions = {
-                                Text(
-                                    text = selectedThemeText,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                )
-                                Icon(
-                                    imageVector = MiuixIcons.Basic.ArrowRight,
-                                    contentDescription = null,
-                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    modifier = Modifier
-                                        .padding(start = 8.dp)
-                                        .size(20.dp)
-                                        .graphicsLayer { rotationZ = 90f },
-                                )
-                            },
-                            modifier = Modifier.glassPopupAnchor(themeMenuAnchor, cornerRadius = 16.dp),
-                            onClick = { themeMenuShow = true },
-                        )
-                        GlassIconDropdownMenu(
-                            show = themeMenuShow,
-                            onDismissRequest = { themeMenuShow = false },
-                            anchor = themeMenuAnchor,
-                            anchorContent = {
-                                Text(
-                                    text = selectedThemeText,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                )
-                            },
-                            entries = listOf(
-                                DropdownEntry(
-                                    items = themeValues.mapIndexed { index, targetMode ->
-                                        DropdownItem(
-                                            text = themeEntries[index],
-                                            selected = targetMode == currentTheme,
-                                            onClickWithOffset = { optionRootOffset ->
-                                                val wasDark = resolveUseDarkTheme(Settings.theme.value, isSystemDark)
-                                                val willBeDark = resolveUseDarkTheme(targetMode, isSystemDark)
-                                                if (wasDark != willBeDark) {
-                                                    revealController.switchThemeWithReveal(optionRootOffset) {
-                                                        Settings.theme.value = targetMode
-                                                    }
-                                                } else {
-                                                    Settings.theme.value = targetMode
-                                                }
-                                            },
-                                        )
-                                    },
-                                ),
-                            ),
                             backdrop = backdrop,
                             visuals = liquidGlassPopupVisuals(),
+                            onSelectedIndexChange = { index ->
+                                if (index in themeValues.indices) {
+                                    val targetMode = themeValues[index]
+                                    val wasDark = resolveUseDarkTheme(Settings.theme.value, isSystemDark)
+                                    val willBeDark = resolveUseDarkTheme(targetMode, isSystemDark)
+                                    if (wasDark != willBeDark) {
+                                        val revealCenter = themeRowBounds.let {
+                                            if (it == Rect.Zero) Offset.Zero
+                                            else Offset(it.left + it.width * 0.8f, it.top + it.height / 2f)
+                                        }
+                                        revealController.switchThemeWithReveal(revealCenter) {
+                                            Settings.theme.value = targetMode
+                                        }
+                                    } else {
+                                        Settings.theme.value = targetMode
+                                    }
+                                }
+                            },
                         )
                     }
                     SwitchPreference(
