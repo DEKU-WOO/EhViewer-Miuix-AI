@@ -144,7 +144,16 @@ import com.hippo.ehviewer.ui.startDownload
 import com.hippo.ehviewer.ui.tools.DialogState
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
 import com.hippo.ehviewer.ui.tools.awaitResult
-import com.hippo.ehviewer.ui.tools.awaitSelectAction
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ThumbUp
+import com.ehviewer.core.ui.icons.outlined.ThumbDown
+import com.hippo.ehviewer.ui.tools.awaitSelectItemWithIcon
+import top.yukonga.miuix.kmp.icon.extended.Copy
+import top.yukonga.miuix.kmp.icon.extended.Filter
+import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.icon.extended.Search
+import top.yukonga.miuix.kmp.icon.extended.Translate
+import top.yukonga.miuix.kmp.icon.extended.Undo
 import com.hippo.ehviewer.ui.tools.awaitSelectItem
 import com.hippo.ehviewer.ui.tools.dialog
 import com.hippo.ehviewer.ui.tools.foldToLoadResult
@@ -1020,37 +1029,31 @@ fun BelowHeader(galleryDetail: GalleryDetail, voteTag: VoteTag) {
             onTagLongClick = { tag, translation, vote ->
                 val rawValue = tag.substringAfter(':')
                 launchIO {
-                    awaitSelectAction {
-                        onSelect(ctx.getString(R.string.search_bar_hint, tag)) {
-                            withUIContext { search(tag) }
-                        }
-                        onSelect(copy) {
-                            addTextToClipboard(tag)
-                        }
+                    val actions = buildList<Pair<Pair<androidx.compose.ui.graphics.vector.ImageVector, String>, suspend () -> Unit>> {
+                        add((MiuixIcons.Search to ctx.getString(R.string.search_bar_hint, tag)) to { withUIContext { search(tag) } })
+                        add((MiuixIcons.Copy to copy) to { addTextToClipboard(tag) })
                         if (rawValue != translation) {
-                            onSelect(copyTrans) {
-                                addTextToClipboard(translation)
-                            }
+                            add((MiuixIcons.Translate to copyTrans) to { addTextToClipboard(translation) })
                         }
-                        onSelect(showDefine) {
-                            openBrowser(EhUrl.getTagDefinitionUrl(rawValue))
-                        }
-                        onSelect(addFilter) {
+                        add((MiuixIcons.Info to showDefine) to { openBrowser(EhUrl.getTagDefinitionUrl(rawValue)) })
+                        add((MiuixIcons.Filter to addFilter) to {
                             awaitConfirmationOrCancel { Text(text = stringResource(R.string.filter_the_tag, tag)) }
                             Filter(FilterMode.TAG, tag).remember()
                             snackbar(filterAdded)
-                        }
+                        })
                         if (galleryDetail.apiUid >= 0) {
                             when (vote) {
                                 VoteStatus.None -> {
-                                    onSelect(upTag) { galleryDetail.voteTag(tag, 1) }
-                                    onSelect(downTag) { galleryDetail.voteTag(tag, -1) }
+                                    add((Icons.Outlined.ThumbUp to upTag) to { galleryDetail.voteTag(tag, 1) })
+                                    add((EhIcons.Outlined.ThumbDown to downTag) to { galleryDetail.voteTag(tag, -1) })
                                 }
-                                VoteStatus.Up -> onSelect(withDraw) { galleryDetail.voteTag(tag, -1) }
-                                VoteStatus.Down -> onSelect(withDraw) { galleryDetail.voteTag(tag, 1) }
+                                VoteStatus.Up -> add((MiuixIcons.Undo to withDraw) to { galleryDetail.voteTag(tag, -1) })
+                                VoteStatus.Down -> add((MiuixIcons.Undo to withDraw) to { galleryDetail.voteTag(tag, 1) })
                             }
                         }
-                    }()
+                    }
+                    val selected = awaitSelectItemWithIcon(actions.map { it.first }, tag)
+                    actions.getOrNull(selected)?.second?.invoke()
                 }
             },
         )

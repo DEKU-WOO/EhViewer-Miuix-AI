@@ -138,12 +138,14 @@ import moe.tarsin.navigate
 import moe.tarsin.snackbar
 import moe.tarsin.string
 import top.yukonga.miuix.kmp.basic.DropdownDefaults
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
+import com.ehviewer.core.ui.component.DropdownEntry
+import com.ehviewer.core.ui.component.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
+import com.ehviewer.core.ui.component.GlassIconDropdownMenu
+import com.ehviewer.core.ui.icons.outlined.Bookmark
+import com.ehviewer.core.ui.theme.activeAccentColor
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
@@ -153,7 +155,12 @@ import top.yukonga.miuix.kmp.icon.basic.Check
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.icon.extended.Edit
+import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Favorites
+import top.yukonga.miuix.kmp.icon.extended.Months
+import top.yukonga.miuix.kmp.icon.extended.Recent
+import top.yukonga.miuix.kmp.icon.extended.WorldClock
+import top.yukonga.miuix.kmp.icon.extended.Years
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Destination<RootGraph>
@@ -347,8 +354,15 @@ private fun GalleryListBody(
     var toplistMenuShow by remember { mutableStateOf(false) }
     val toplistEntry = DropdownEntry(
         items = toplists.map { (name, keyword) ->
+            val toplistIcon = when (keyword) {
+                "11" -> MiuixIcons.Recent
+                "12" -> MiuixIcons.Months
+                "13" -> MiuixIcons.Years
+                else -> MiuixIcons.WorldClock
+            }
             DropdownItem(
                 text = name,
+                icon = toplistIcon,
                 selected = urlBuilder.keyword == keyword,
                 onClick = {
                     Settings.recentToplist = keyword
@@ -751,8 +765,15 @@ private fun GalleryListBody(
                         ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Icon(
+                        imageVector = MiuixIcons.Add,
+                        contentDescription = null,
+                        tint = activeAccentColor(),
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "+ " + stringResource(R.string.add_quick_search_dialog_title),
+                        text = stringResource(R.string.add_quick_search_dialog_title),
                         fontSize = MiuixTheme.textStyles.body1.fontSize,
                         fontWeight = FontWeight.Medium,
                         color = MiuixTheme.colorScheme.onSurfaceContainer,
@@ -801,7 +822,7 @@ private fun getSuitableTitleForUrlBuilder(urlBuilder: ListUrlBuilder, appName: B
             else -> null
         }
     } else if (category.countOneBits() == 1) {
-        EhUtils.getCategory(category)
+        EhUtils.getCategoryLabel(category)
     } else {
         null
     }
@@ -868,6 +889,13 @@ private fun QuickSearchMenuRow(
             )
             LaunchedEffect(Unit) { focusRequester.requestFocus() }
         } else {
+            Icon(
+                imageVector = EhIcons.Outlined.Bookmark,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = name,
                 fontSize = MiuixTheme.textStyles.body1.fontSize,

@@ -21,6 +21,17 @@ import com.ehviewer.core.util.isAtLeastP
 import com.hippo.ehviewer.Settings
 import com.hippo.ehviewer.asMutableState
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.MoreCircle
+import top.yukonga.miuix.kmp.icon.extended.Notes
+import top.yukonga.miuix.kmp.icon.extended.Play
+import top.yukonga.miuix.kmp.icon.extended.ScreenMirroring
+import top.yukonga.miuix.kmp.icon.extended.Show
+import top.yukonga.miuix.kmp.icon.extended.Theme
+import top.yukonga.miuix.kmp.icon.extended.Timer
+import top.yukonga.miuix.kmp.icon.extended.Tune
+import top.yukonga.miuix.kmp.icon.extended.VolumeUp
+import top.yukonga.miuix.kmp.icon.extended.ZoomOut
 
 @Composable
 fun ReaderGeneralSetting() = Column(
@@ -38,23 +49,28 @@ fun ReaderGeneralSetting() = Column(
                 entries = stringArrayResource(id = com.hippo.ehviewer.R.array.reader_themes),
                 values = integerArrayResource(id = com.hippo.ehviewer.R.array.reader_themes_values).toList(),
                 field = Settings.readerTheme.asMutableState(),
+                icon = MiuixIcons.Theme,
             )
             SwitchChoice(
                 title = stringResource(id = R.string.pref_show_page_number),
                 field = Settings.showPageNumber.asMutableState(),
+                icon = MiuixIcons.Notes,
             )
             SwitchChoice(
                 title = stringResource(id = R.string.pref_show_reader_seekbar),
                 field = Settings.showReaderSeekbar.asMutableState(),
+                icon = MiuixIcons.Tune,
             )
             SwitchChoice(
                 title = stringResource(id = R.string.pref_double_tap_to_zoom),
                 field = Settings.doubleTapToZoom.asMutableState(),
+                icon = MiuixIcons.ZoomOut,
             )
             val fullscreen = Settings.fullscreen.asMutableState()
             SwitchChoice(
                 title = stringResource(id = R.string.pref_fullscreen),
                 field = fullscreen,
+                icon = MiuixIcons.ScreenMirroring,
             )
             val view = LocalView.current
             val hasDisplayCutout = remember(view) { isAtLeastP && view.rootWindowInsets.displayCutout != null }
@@ -63,30 +79,36 @@ fun ReaderGeneralSetting() = Column(
                     SwitchChoice(
                         title = stringResource(id = R.string.pref_cutout_short),
                         field = Settings.cutoutShort.asMutableState(),
+                        icon = MiuixIcons.Show,
                     )
                 }
             }
             SwitchChoice(
                 title = stringResource(id = R.string.pref_keep_screen_on),
                 field = Settings.keepScreenOn.asMutableState(),
+                icon = MiuixIcons.Timer,
             )
             SwitchChoice(
                 title = stringResource(id = R.string.pref_read_with_long_tap),
                 field = Settings.readerLongTapAction.asMutableState(),
+                icon = MiuixIcons.MoreCircle,
             )
             SwitchChoice(
                 title = stringResource(id = R.string.pref_page_transitions),
                 field = Settings.pageTransitions.asMutableState(),
+                icon = MiuixIcons.Play,
             )
             val volume = Settings.readWithVolumeKeys.asMutableState()
             SwitchChoice(
                 title = stringResource(id = R.string.settings_read_volume_page),
                 field = volume,
+                icon = MiuixIcons.VolumeUp,
             )
             AnimatedVisibility(visible = volume.value) {
                 SwitchChoice(
                     title = stringResource(id = R.string.settings_read_reverse_volume),
                     field = Settings.readWithVolumeKeysInverted.asMutableState(),
+                    icon = MiuixIcons.VolumeUp,
                 )
             }
         }

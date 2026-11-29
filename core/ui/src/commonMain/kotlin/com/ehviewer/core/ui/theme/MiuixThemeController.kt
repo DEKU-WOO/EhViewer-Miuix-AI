@@ -11,8 +11,8 @@ import top.yukonga.miuix.kmp.theme.darkColorScheme as miuixDarkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme as miuixLightColorScheme
 
 /**
- * 梦幻紫氛围色板（方案 A）：
- * 深色采用护眼的柔和深紫黑底（#120D16）与暗紫灰卡片（#1E1624 / #271D2F），
+ * 梦幻紫氛围色板（暮夜梦幻紫升级版）：
+ * 深色采用通透柔和的暮夜梦幻紫底（#181222）与深暮紫层级卡片（#251D33 / #312642 / #3B2E4F），
  * 浅色采用对称的极淡薰衣草氛围白（#F7F4FA）与纯白一级卡片（#FFFFFF）。
  */
 object DreamyPurplePalette {
@@ -23,25 +23,25 @@ object DreamyPurplePalette {
     val DarkHighlight = Color(0xFFD277FF)
     val LightHighlight = Color(0xFF892EC0)
 
-    // 深色氛围表面梯度
-    val DarkBackground = Color(0xFF120D16)
-    val DarkSurfaceCard = Color(0xFF1E1624)
-    val DarkSurfaceContainerHigh = Color(0xFF271D2F)
-    val DarkSurfaceContainerHighest = Color(0xFF31253B)
+    // 深色暮夜梦幻紫氛围表面梯度
+    val DarkBackground = Color(0xFF181222)
+    val DarkSurfaceCard = Color(0xFF251D33)
+    val DarkSurfaceContainerHigh = Color(0xFF312642)
+    val DarkSurfaceContainerHighest = Color(0xFF3B2E4F)
     val DarkPrimaryContainer = Color(0xFF3A1F4D)
     val DarkOnSurface = Color(0xFFF3EDF7)
-    val DarkOnSurfaceSecondary = Color(0xFFA89BB3)
-    val DarkDivider = Color(0xFF352840)
-    val DarkWindowDimming = Color(0x990D0811)
+    val DarkOnSurfaceSecondary = Color(0xFFB2A4C6)
+    val DarkDivider = Color(0xFF43355A)
+    val DarkWindowDimming = Color(0x990F0A17)
 
-    // 液态玻璃深色微透明暗紫基底（替代原先冷灰/纯黑遮罩）
-    val DarkGlassBase = Color(0xFF16101C)
+    // 液态玻璃深色微透明暮紫基底（保持清透度不变，提升紫调底韵）
+    val DarkGlassBase = Color(0xFF251A38)
 
-    // AMOLED 纯黑模式下的同色系暗紫卡片梯度
-    val AmoledSurfaceCard = Color(0xFF16101C)
-    val AmoledSurfaceContainerHigh = Color(0xFF22182A)
-    val AmoledSurfaceContainerHighest = Color(0xFF2C2036)
-    val AmoledDivider = Color(0xFF2E2238)
+    // AMOLED 纯黑模式：底层背景保持 #000000，卡片与容器同步使用柔和深暮紫梯度
+    val AmoledSurfaceCard = Color(0xFF20182E)
+    val AmoledSurfaceContainerHigh = Color(0xFF2C223E)
+    val AmoledSurfaceContainerHighest = Color(0xFF362A4B)
+    val AmoledDivider = Color(0xFF3F3155)
 
     // 浅色薰衣草氛围表面梯度
     val LightBackground = Color(0xFFF7F4FA)

@@ -8,6 +8,8 @@ import androidx.compose.ui.unit.dp
 object EhIcons {
     object Filled
 
+    object Outlined
+
     object Big {
         object Filled
 

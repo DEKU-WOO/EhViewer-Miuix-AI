@@ -199,16 +199,30 @@ fun GalleryInfoListItem(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val categoryColor = EhUtils.getCategoryColor(info.category)
-                val categoryText = EhUtils.getCategory(info.category).uppercase()
-                Text(
-                    text = categoryText,
+                val categoryTextColor = EhUtils.getCategoryTextColor(categoryColor)
+                val categoryText = EhUtils.getCategoryLabel(info.category)
+                Row(
                     modifier = Modifier
                         .clip(SquircleShape(6.dp))
                         .background(categoryColor)
-                        .padding(vertical = 1.5.dp, horizontal = 6.dp),
-                    color = EhUtils.getCategoryTextColor(categoryColor),
-                    style = MiuixTheme.textStyles.footnote2.copy(lineHeight = 14.sp),
-                )
+                        .padding(vertical = 2.dp, horizontal = 8.5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = EhUtils.getCategoryIcon(info.category),
+                        contentDescription = null,
+                        tint = categoryTextColor,
+                        modifier = Modifier.size(11.5.dp),
+                    )
+                    Spacer(modifier = Modifier.width(3.5.dp))
+                    Text(
+                        text = categoryText,
+                        maxLines = 1,
+                        softWrap = false,
+                        color = categoryTextColor,
+                        style = MiuixTheme.textStyles.footnote2.copy(lineHeight = 14.sp),
+                    )
+                }
                 // 分类徽章与上传时间之间保持纯留白，避免挤压右侧时间
                 Spacer(modifier = Modifier.weight(1f))
                 Text(

@@ -86,6 +86,21 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.All
+import top.yukonga.miuix.kmp.icon.extended.Backup
+import top.yukonga.miuix.kmp.icon.extended.Blocklist
+import top.yukonga.miuix.kmp.icon.extended.Clear
+import top.yukonga.miuix.kmp.icon.extended.File
+import top.yukonga.miuix.kmp.icon.extended.Image
+import top.yukonga.miuix.kmp.icon.extended.Link
+import top.yukonga.miuix.kmp.icon.extended.Notes
+import top.yukonga.miuix.kmp.icon.extended.Photos
+import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.extended.Report
+import top.yukonga.miuix.kmp.icon.extended.Translate
+import top.yukonga.miuix.kmp.icon.extended.Tune
+import top.yukonga.miuix.kmp.icon.extended.WorldClock
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 context(ctx: Context)
@@ -167,6 +182,7 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                         items = languageValues,
                         selectedIndex = selectedLangIndex,
                         showValue = true,
+                        startAction = preferenceStartAction(MiuixIcons.Translate),
                         onSelectedIndexChange = { index ->
                             if (index in languageKeys.indices) {
                                 val key = languageKeys[index]
@@ -179,17 +195,20 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                         title = stringResource(id = R.string.animate_items),
                         summary = stringResource(id = R.string.animate_items_summary),
                         state = Settings.animateItems.asMutableState(),
+                        icon = MiuixIcons.Refresh,
                     )
                     SwitchPreference(
                         title = stringResource(id = R.string.desktop_site),
                         summary = stringResource(id = R.string.desktop_site_summary),
                         state = Settings.desktopSite.asMutableState(),
+                        icon = MiuixIcons.WorldClock,
                     )
                     SimpleMenuPreferenceInt(
                         title = stringResource(id = R.string.settings_advanced_read_cache_size),
                         entry = com.hippo.ehviewer.R.array.read_cache_size_entries,
                         entryValueRes = com.hippo.ehviewer.R.array.read_cache_size_entry_values,
                         state = Settings.readCacheSize.asMutableState(),
+                        icon = MiuixIcons.All,
                     )
                 }
 
@@ -203,11 +222,13 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                         title = stringResource(id = R.string.settings_advanced_save_parse_error_body),
                         summary = stringResource(id = R.string.settings_advanced_save_parse_error_body_summary),
                         state = Settings.saveParseErrorBody.asMutableState(),
+                        icon = MiuixIcons.Notes,
                     )
                     SwitchPreference(
                         title = stringResource(id = R.string.settings_advanced_save_crash_log),
                         summary = stringResource(id = R.string.settings_advanced_save_crash_log_summary),
                         state = Settings.saveCrashLog.asMutableState(),
+                        icon = MiuixIcons.Report,
                     )
                     val dumpLogError = stringResource(id = R.string.settings_advanced_dump_logcat_failed)
                     LauncherPreference(
@@ -215,6 +236,7 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                         summary = stringResource(id = R.string.settings_advanced_dump_logcat_summary),
                         contract = ActivityResultContracts.CreateDocument("application/zip"),
                         key = "log-" + ReadableTime.getFilenamableTime() + ".zip",
+                        icon = MiuixIcons.Backup,
                     ) { uri ->
                         uri?.run {
                             runCatching {
@@ -238,12 +260,14 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                     SwitchPreference(
                         title = stringResource(id = R.string.settings_block_extraneous_ads),
                         state = stripAds,
+                        icon = MiuixIcons.Blocklist,
                     )
                     AnimatedVisibility(visible = stripAds.value) {
                         LauncherPreference(
                             title = stringResource(id = R.string.settings_ads_placeholder),
                             contract = ActivityResultContracts.PickVisualMedia(),
                             key = PickVisualMediaRequest(mediaType = ImageOnly),
+                            icon = MiuixIcons.Image,
                         ) { uri ->
                             withIOContext {
                                 if (uri != null) {
@@ -260,12 +284,14 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_advanced_enable_cronet),
                                 state = enableCronet,
+                                icon = MiuixIcons.Tune,
                             )
                         }
                         AnimatedVisibility(enableCronet.value) {
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_advanced_enable_quic),
                                 state = Settings.enableQuic.asMutableState(),
+                                icon = MiuixIcons.File,
                             )
                         }
                         LaunchedEffect(Unit) {
@@ -284,11 +310,13 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                             title = stringResource(id = R.string.settings_advanced_hardware_bitmap_threshold),
                             summary = stringResource(id = R.string.settings_advanced_hardware_bitmap_threshold_summary),
                             state = Settings.hardwareBitmapThreshold.asMutableState(),
+                            icon = MiuixIcons.Photos,
                         )
                     }
                     SwitchPreference(
                         title = stringResource(id = R.string.preload_thumb_aggressively),
                         state = Settings.preloadThumbAggressively.asMutableState(),
+                        icon = MiuixIcons.Refresh,
                     )
                 }
 
@@ -298,13 +326,14 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 4.dp),
                 ) {
-                    Preference(title = stringResource(id = R.string.open_by_default)) {
+                    Preference(title = stringResource(id = R.string.open_by_default), icon = MiuixIcons.Link) {
                         openByDefaultSettings()
                     }
                     val deepCleanFailed = stringResource(id = R.string.settings_advanced_deep_clean_failed)
                     WorkPreference(
                         title = stringResource(id = R.string.settings_advanced_deep_clean),
                         summary = stringResource(id = R.string.settings_advanced_deep_clean_summary),
+                        icon = MiuixIcons.Clear,
                     ) {
                         awaitConfirmationOrCancel(
                             confirmText = R.string.clear_all,

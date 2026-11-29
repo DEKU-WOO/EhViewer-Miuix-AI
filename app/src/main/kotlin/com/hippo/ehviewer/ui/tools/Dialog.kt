@@ -73,6 +73,7 @@ import com.ehviewer.core.ui.component.FastScrollLazyColumn
 import com.ehviewer.core.ui.component.LabeledCheckbox
 import com.ehviewer.core.ui.component.LiquidGlassDialog
 import com.ehviewer.core.ui.component.SquircleShape
+import com.ehviewer.core.ui.theme.activeAccentColor
 import com.ehviewer.core.ui.util.LocalWindowLayout
 import com.hippo.ehviewer.client.EhTagDatabase
 import com.hippo.ehviewer.client.EhTagDatabase.suggestion
@@ -800,6 +801,7 @@ suspend fun awaitSelectItemWithIcon(
     items: List<Pair<ImageVector, Int>>,
     title: String,
 ): Int = showNoButton {
+    val accent = activeAccentColor()
     LazyColumn {
         stickyHeader {
             MiuixText(
@@ -811,11 +813,17 @@ suspend fun awaitSelectItemWithIcon(
         itemsIndexed(items) { index, (icon, text) ->
             BasicComponent(
                 startAction = {
-                    MiuixIcon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.onSurface,
-                    )
+                    Box(
+                        modifier = Modifier.size(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        MiuixIcon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 },
                 onClick = { resume(index) },
                 role = Role.Button,
@@ -823,6 +831,49 @@ suspend fun awaitSelectItemWithIcon(
             ) {
                 MiuixText(
                     text = stringResource(id = text),
+                    style = MiuixTheme.textStyles.body1,
+                )
+            }
+        }
+    }
+}
+
+@JvmName("awaitSelectItemWithIconString")
+context(_: DialogState)
+suspend fun awaitSelectItemWithIcon(
+    items: List<Pair<ImageVector, String>>,
+    title: String,
+): Int = showNoButton {
+    val accent = activeAccentColor()
+    LazyColumn {
+        stickyHeader {
+            MiuixText(
+                text = title,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                style = MiuixTheme.textStyles.title4,
+            )
+        }
+        itemsIndexed(items) { index, (icon, text) ->
+            BasicComponent(
+                startAction = {
+                    Box(
+                        modifier = Modifier.size(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        MiuixIcon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                },
+                onClick = { resume(index) },
+                role = Role.Button,
+                holdDownState = false,
+            ) {
+                MiuixText(
+                    text = text,
                     style = MiuixTheme.textStyles.body1,
                 )
             }

@@ -59,12 +59,12 @@ import com.hippo.ehviewer.collectAsState
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import eu.kanade.tachiyomi.ui.reader.setting.OrientationType
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingModeType
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
+import com.ehviewer.core.ui.component.DropdownEntry
+import com.ehviewer.core.ui.component.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SearchBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
+import com.ehviewer.core.ui.component.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
@@ -230,6 +230,7 @@ fun BoxScope.ReaderAppBars(
                 items = ReadingModeType.entries.map { item ->
                     DropdownItem(
                         text = stringResource(item.stringRes),
+                        icon = item.icon,
                         selected = item == readingMode,
                         onClick = { Settings.readingMode.value = item.prefValue },
                     )
@@ -249,6 +250,7 @@ fun BoxScope.ReaderAppBars(
                 items = OrientationType.entries.map { item ->
                     DropdownItem(
                         text = stringResource(item.stringRes),
+                        icon = item.icon,
                         selected = item == orientationMode,
                         onClick = { Settings.orientationMode.value = item.prefValue },
                     )

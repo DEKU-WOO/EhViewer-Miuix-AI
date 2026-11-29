@@ -24,6 +24,7 @@ import com.ehviewer.core.shell.list.CategoryChipSpec
 import com.ehviewer.core.shell.list.FilterActionSpec
 import com.ehviewer.core.shell.list.FilterDropdownSpec
 import com.ehviewer.core.shell.list.FilterToggleSpec
+import com.ehviewer.core.shell.list.GalleryItemVisuals
 import com.ehviewer.core.shell.list.SearchFilterPanel
 import com.ehviewer.core.util.launch
 import com.ehviewer.core.util.toIntOrDefault
@@ -39,26 +40,32 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+// 排序方案 A（3×3+2 前 10 类）：
+// 第 1 行：同人、漫画、清水
+// 第 2 行：画集、游戏、图集
+// 第 3 行：欧美、扮装、写真
+// 第 4 行：其他（+ 全部）
 private val categoryTable = arrayOf(
     EhUtils.DOUJINSHI to R.string.doujinshi,
     EhUtils.MANGA to R.string.manga,
+    EhUtils.NON_H to R.string.non_h,
     EhUtils.ARTIST_CG to R.string.artist_cg,
     EhUtils.GAME_CG to R.string.game_cg,
-    EhUtils.COSPLAY to R.string.cosplay,
-    EhUtils.WESTERN to R.string.western,
-    EhUtils.NON_H to R.string.non_h,
     EhUtils.IMAGE_SET to R.string.image_set,
+    EhUtils.WESTERN to R.string.western,
+    EhUtils.COSPLAY to R.string.cosplay,
     EhUtils.ASIAN_PORN to R.string.asian_porn,
     EhUtils.MISC to R.string.misc,
 )
 
-// 分类胶囊数据面：搜索展开视图筛选区与全局筛选悬浮弹窗共用（选中态统一为主题 primary 实心底色）
+// 分类胶囊数据面：搜索展开视图筛选区与全局筛选悬浮弹窗共用（360° 10 色 1:1 选中底色 + 语义线性小图标）
 @Composable
 fun galleryCategoryChips(): List<CategoryChipSpec> = categoryTable.map { (cat, stringRes) ->
     CategoryChipSpec(
         flag = cat,
         label = stringResource(stringRes),
-        color = MiuixTheme.colorScheme.primary,
+        color = GalleryItemVisuals.filterSelectedColor(cat),
+        icon = GalleryItemVisuals.categoryIcon(cat),
     )
 }
 

@@ -94,7 +94,18 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.Show
+import com.ehviewer.core.ui.icons.EhIcons
+import com.ehviewer.core.ui.icons.outlined.Cloud
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Backup
+import top.yukonga.miuix.kmp.icon.extended.ConvertFile
+import top.yukonga.miuix.kmp.icon.extended.Favorites
+import top.yukonga.miuix.kmp.icon.extended.FileDownloads
+import top.yukonga.miuix.kmp.icon.extended.Import
+import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.extended.Tune
+import top.yukonga.miuix.kmp.icon.extended.UploadCloud
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.ehviewer.core.ui.component.LiquidGlassDialog
 
@@ -216,6 +227,7 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
             LiquidGlassDialog(
                 show = true,
                 title = stringResource(R.string.backup_cloud_restore),
+                            icon = MiuixIcons.FileDownloads,
                 onDismissRequest = { cont.resume(null) },
             ) {
                 LazyColumn(
@@ -276,6 +288,7 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
             LiquidGlassDialog(
                 show = true,
                 title = stringResource(R.string.backup_cloud_restore),
+                            icon = MiuixIcons.FileDownloads,
                 onDismissRequest = { cont.resume(null) },
             ) {
                 Column(
@@ -386,6 +399,7 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
                 ) {
                     LauncherPreference(
                         title = stringResource(R.string.backup_local_export_settings),
+                        icon = MiuixIcons.Backup,
                         summary = stringResource(R.string.backup_local_export_settings_summary),
                         contract = ActivityResultContracts.CreateDocument(SETTINGS_MIME),
                         key = "ehviewer-settings-${ReadableTime.getFilenamableTime()}.json",
@@ -402,6 +416,7 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
                     }
                     LauncherPreference(
                         title = stringResource(R.string.backup_local_import_settings),
+                        icon = MiuixIcons.Import,
                         summary = stringResource(R.string.backup_local_import_settings_summary),
                         contract = ActivityResultContracts.GetContent(),
                         key = SETTINGS_MIME,
@@ -419,6 +434,7 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
                     if (hasSignedIn) {
                         Preference(
                             title = stringResource(R.string.backup_local_export_favorites),
+                            icon = MiuixIcons.Favorites,
                             summary = stringResource(R.string.backup_local_export_favorites_summary),
                             onClick = { exportFavorites() },
                         )
@@ -460,19 +476,23 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
                             title = stringResource(R.string.backup_cloud_history_switch),
                             summary = historySyncSummary,
                             state = Settings.vpsHistorySyncEnabled.asMutableState(),
+                            icon = EhIcons.Outlined.Cloud,
                         )
                         Preference(
                             title = "测试连接",
+                            icon = MiuixIcons.Refresh,
                             summary = "校验 VPS 服务器可达性与访问密钥 Token 鉴权",
                             onClick = { testVpsConnection() },
                         )
                         Preference(
                             title = stringResource(R.string.backup_cloud_upload),
+                            icon = MiuixIcons.UploadCloud,
                             summary = stringResource(R.string.backup_cloud_upload_summary),
                             onClick = { uploadSettings() },
                         )
                         Preference(
                             title = stringResource(R.string.backup_cloud_restore),
+                            icon = MiuixIcons.FileDownloads,
                             summary = stringResource(R.string.backup_cloud_restore_summary),
                             onClick = { restoreFromCloud() },
                         )
@@ -519,6 +539,7 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
                         )
                         Preference(
                             title = stringResource(R.string.backup_webdav_test),
+                            icon = MiuixIcons.Refresh,
                             onClick = {
                                 launch {
                                     val error = withIOContext {
@@ -536,6 +557,7 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
                         }
                         GlassDropdownPreference(
                             title = "同步模式",
+                            startAction = preferenceStartAction(MiuixIcons.Tune),
                             backdrop = backdrop,
                             visuals = liquidGlassPopupVisuals(),
                             summary = when (webdavSyncMode.value) {
@@ -567,6 +589,7 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
                         BasicComponent(
                             title = syncTitle,
                             summary = syncSummary,
+                            startAction = preferenceStartAction(MiuixIcons.ConvertFile),
                             onClick = {
                                 if (webdavSyncState.isSyncing) return@BasicComponent
                                 if (isMeteredNetwork(context)) {
@@ -586,6 +609,7 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
                         )
                         SwitchPreference(
                             title = stringResource(R.string.backup_webdav_auto),
+                            icon = MiuixIcons.Refresh,
                             summary = "仅在连接 Wi-Fi 且电量充足时，每 12 小时在后台自动增量同步一次（无新增画廊时自动休眠）",
                             state = webdavAutoSync,
                         )

@@ -51,10 +51,11 @@ fun LiquidGlassSurface(
     val specularHighlight = if (isDark) LiquidGlassHighlightDark else LiquidGlassHighlightLight
 
     val finalContainerColor = if (shaderSupported) {
-        // 深色采用同色系暗紫基底 #16101C 低不透明通透遮罩，浅色保持纯白通透遮罩
+        // 深色采用同色系暮紫基底 #251A38 低不透明通透遮罩，浅色保持纯白通透遮罩
         if (isDark) DreamyPurplePalette.DarkGlassBase.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.18f)
     } else if (backdrop != null) {
-        containerColor.copy(alpha = if (isDark) 0.62f else 0.72f)
+        val blurBase = if (isDark) DreamyPurplePalette.DarkGlassBase else containerColor
+        blurBase.copy(alpha = if (isDark) 0.62f else 0.72f)
     } else {
         containerColor
     }
@@ -110,7 +111,7 @@ fun LiquidGlassSurface(
                         .background(finalContainerColor, shape)
                         .border(
                             width = 1.dp,
-                            color = if (isDark) DreamyPurplePalette.DarkHighlight.copy(alpha = 0.12f) else DreamyPurplePalette.Primary.copy(alpha = 0.08f),
+                            color = if (isDark) MiuixTheme.colorScheme.outline.copy(alpha = 0.72f) else DreamyPurplePalette.Primary.copy(alpha = 0.08f),
                             shape = shape,
                         )
                 },

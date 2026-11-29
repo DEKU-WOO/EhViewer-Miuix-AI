@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -259,16 +260,30 @@ fun DownloadCard(
                 Column {
                     GalleryListCardRating(rating = info.rating, modifier = Modifier.padding(vertical = 1.dp))
                     val categoryColor = EhUtils.getCategoryColor(info.category)
-                    val categoryText = EhUtils.getCategory(info.category).uppercase()
-                    Text(
-                        text = categoryText,
+                    val categoryTextColor = EhUtils.getCategoryTextColor(categoryColor)
+                    val categoryText = EhUtils.getCategoryLabel(info.category)
+                    Row(
                         modifier = Modifier
                             .clip(SquircleShape(6.dp))
                             .background(categoryColor)
-                            .padding(vertical = 1.5.dp, horizontal = 6.dp),
-                        color = EhUtils.getCategoryTextColor(categoryColor),
-                        style = MiuixTheme.textStyles.footnote2.copy(lineHeight = 14.sp),
-                    )
+                            .padding(vertical = 2.dp, horizontal = 8.5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = EhUtils.getCategoryIcon(info.category),
+                            contentDescription = null,
+                            tint = categoryTextColor,
+                            modifier = Modifier.size(11.5.dp),
+                        )
+                        Spacer(modifier = Modifier.width(3.5.dp))
+                        Text(
+                            text = categoryText,
+                            maxLines = 1,
+                            softWrap = false,
+                            color = categoryTextColor,
+                            style = MiuixTheme.textStyles.footnote2.copy(lineHeight = 14.sp),
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 // 右下角统一 32.dp 正圆形徽章/操作按钮：开始(▷) / 暂停(‖) / 已完成(✓)

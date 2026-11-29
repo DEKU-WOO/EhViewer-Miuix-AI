@@ -19,16 +19,16 @@
     <string name="site_ex" translatable="false">exhentai</string>
     <!-- Theme -->
     <!-- Category -->
-    <string name="doujinshi" translatable="false">DOUJINSHI</string>
-    <string name="manga" translatable="false">MANGA</string>
-    <string name="artist_cg" translatable="false">ARTIST CG</string>
-    <string name="game_cg" translatable="false">GAME CG</string>
-    <string name="western" translatable="false">WESTERN</string>
-    <string name="non_h" translatable="false">NON-H</string>
-    <string name="image_set" translatable="false">IMAGE SET</string>
-    <string name="cosplay" translatable="false">COSPLAY</string>
-    <string name="asian_porn" translatable="false">ASIAN PORN</string>
-    <string name="misc" translatable="false">MISC</string>
+    <string name="doujinshi">同人</string>
+    <string name="manga">漫画</string>
+    <string name="non_h">清水</string>
+    <string name="artist_cg">画集</string>
+    <string name="game_cg">游戏</string>
+    <string name="image_set">图集</string>
+    <string name="western">欧美</string>
+    <string name="cosplay">扮装</string>
+    <string name="asian_porn">写真</string>
+    <string name="misc">其他</string>
     <string name="homepage">Homepage</string>
     <string name="subscription">Subscription</string>
     <string name="whats_hot">What\'s hot</string>

@@ -94,6 +94,19 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Clear
+import top.yukonga.miuix.kmp.icon.extended.ConvertFile
+import top.yukonga.miuix.kmp.icon.extended.FileDownloads
+import top.yukonga.miuix.kmp.icon.extended.Folder
+import top.yukonga.miuix.kmp.icon.extended.Image
+import top.yukonga.miuix.kmp.icon.extended.Import
+import top.yukonga.miuix.kmp.icon.extended.Notes
+import top.yukonga.miuix.kmp.icon.extended.Photos
+import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.extended.Stopwatch
+import top.yukonga.miuix.kmp.icon.extended.Tasks
+import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -166,6 +179,7 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                     ArrowPreference(
                         title = stringResource(id = R.string.settings_download_download_location),
                         summary = downloadLocationState.toUri().displayPath,
+                        startAction = preferenceStartAction(MiuixIcons.Folder),
                         onClick = {
                             launchIO {
                                 val defaultDownloadDir = AppConfig.defaultDownloadDir
@@ -219,6 +233,7 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                         title = stringResource(id = R.string.settings_download_media_scan),
                         summary = if (mediaScan.value) stringResource(id = R.string.settings_download_media_scan_summary_on) else stringResource(id = R.string.settings_download_media_scan_summary_off),
                         state = mediaScan,
+                        icon = MiuixIcons.Photos,
                     )
                 }
 
@@ -235,6 +250,7 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                         entry = com.hippo.ehviewer.R.array.multi_thread_download_entries,
                         entryValueRes = com.hippo.ehviewer.R.array.multi_thread_download_entry_values,
                         state = multiThreadDownload,
+                        icon = MiuixIcons.Tasks,
                     )
                     val downloadDelay = Settings.downloadDelay.asMutableState()
                     SimpleMenuPreferenceInt(
@@ -243,12 +259,14 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                         entry = com.hippo.ehviewer.R.array.download_delay_entries,
                         entryValueRes = com.hippo.ehviewer.R.array.download_delay_entry_values,
                         state = downloadDelay,
+                        icon = MiuixIcons.Timer,
                     )
                     IntSliderPreference(
                         maxValue = 10,
                         minValue = MIN_SPEED_LEVEL,
                         title = stringResource(id = R.string.settings_download_timeout_speed),
                         state = Settings.timeoutSpeed.asMutableState(),
+                        icon = MiuixIcons.Stopwatch,
                         display = ::speedLevelToSpeed,
                     )
                     val preloadImage = Settings.preloadImage.asMutableState()
@@ -258,6 +276,7 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                         entry = com.hippo.ehviewer.R.array.preload_image_entries,
                         entryValueRes = com.hippo.ehviewer.R.array.preload_image_entry_values,
                         state = preloadImage,
+                        icon = MiuixIcons.FileDownloads,
                     )
                 }
 
@@ -271,22 +290,26 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                         title = stringResource(id = R.string.settings_download_download_origin_image),
                         summary = stringResource(id = R.string.settings_download_download_origin_image_summary),
                         state = Settings.downloadOriginImage.asMutableState(),
+                        icon = MiuixIcons.Image,
                     )
                     val saveAsCbz = Settings.saveAsCbz.asMutableState()
                     SwitchPreference(
                         title = stringResource(id = R.string.settings_download_save_as_cbz),
                         state = saveAsCbz,
+                        icon = MiuixIcons.ConvertFile,
                     )
                     AnimatedVisibility(visible = saveAsCbz.value) {
                         SwitchPreference(
                             title = stringResource(id = R.string.settings_download_archive_metadata),
                             summary = stringResource(id = R.string.settings_download_archive_metadata_summary),
                             state = Settings.archiveMetadata.asMutableState(),
+                            icon = MiuixIcons.Notes,
                         )
                     }
                     WorkPreference(
                         title = stringResource(id = R.string.settings_download_reload_metadata),
                         summary = stringResource(id = R.string.settings_download_reload_metadata_summary),
+                        icon = MiuixIcons.Refresh,
                     ) {
                         fun DownloadInfo.isStable(): Boolean {
                             val downloadTime = downloadDir?.resolve(COMIC_INFO_FILE)?.metadataOrNull()?.lastModifiedAtMillis ?: return false
@@ -314,6 +337,7 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                     WorkPreference(
                         title = stringResource(id = R.string.settings_download_restore_download_items),
                         summary = stringResource(id = R.string.settings_download_restore_download_items_summary),
+                        icon = MiuixIcons.Import,
                     ) {
                         var restoreDirCount = 0
                         suspend fun getRestoreItem(file: Path): RestoreItem? {
@@ -366,6 +390,7 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                     WorkPreference(
                         title = stringResource(id = R.string.settings_download_clean_redundancy),
                         summary = stringResource(id = R.string.settings_download_clean_redundancy_summary),
+                        icon = MiuixIcons.Clear,
                     ) {
                         fun isRedundant(file: Path): Boolean {
                             if (!file.isDirectory) return false

@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ehviewer.core.i18n.R
+import com.ehviewer.core.ui.theme.DreamyPurplePalette
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
@@ -39,6 +40,11 @@ fun SettingsPager(isWebtoon: Boolean, modifier: Modifier = Modifier, onPageSelec
     val scope = rememberCoroutineScope()
     val tabTitles = tabs.map { stringResource(id = it) }
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val tabContainerColor = if (isDark) {
+        DreamyPurplePalette.DarkSurfaceContainerHigh
+    } else {
+        MiuixTheme.colorScheme.surfaceContainerHigh
+    }
     Column(modifier = modifier) {
         TabRowWithContour(
             tabs = tabTitles,
@@ -47,7 +53,7 @@ fun SettingsPager(isWebtoon: Boolean, modifier: Modifier = Modifier, onPageSelec
                 scope.launch { pagerState.springAnimateToPage(index) }
             },
             colors = TabRowDefaults.tabRowColors(
-                backgroundColor = MiuixTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (isDark) 0.42f else 0.55f),
+                backgroundColor = tabContainerColor.copy(alpha = if (isDark) 0.42f else 0.55f),
                 contentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 selectedBackgroundColor = MiuixTheme.colorScheme.primary,
                 selectedContentColor = Color.White,

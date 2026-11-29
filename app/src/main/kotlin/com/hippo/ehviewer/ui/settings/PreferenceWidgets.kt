@@ -133,23 +133,55 @@ fun PreferenceHeader(
     )
 }
 
+internal fun preferenceStartAction(
+    icon: ImageVector?,
+    enabled: Boolean = true,
+): (@Composable () -> Unit)? = icon?.let { vector ->
+    {
+        Box(
+            modifier = Modifier.size(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = vector,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = if (enabled) activeAccentColor() else MiuixTheme.colorScheme.disabledOnSurface,
+            )
+        }
+    }
+}
+
 @Composable
-fun Preference(title: String, summary: String? = null, onClick: () -> Unit = {}) {
+fun Preference(
+    title: String,
+    summary: String? = null,
+    icon: ImageVector? = null,
+    onClick: () -> Unit = {},
+) {
     BasicComponent(
         title = title,
         summary = summary,
+        startAction = preferenceStartAction(icon),
         onClick = onClick,
     )
 }
 
 @Composable
-fun SwitchPreference(title: String, summary: String? = null, state: MutableState<Boolean>, enabled: Boolean = true) {
+fun SwitchPreference(
+    title: String,
+    summary: String? = null,
+    state: MutableState<Boolean>,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+) {
     SwitchPreference(
         checked = state.value,
         onCheckedChange = { state.value = it },
         title = title,
         summary = summary,
         enabled = enabled,
+        startAction = preferenceStartAction(icon, enabled),
     )
 }
 
@@ -162,6 +194,7 @@ fun IntSliderPreference(
     summary: String? = null,
     state: MutableState<Int>,
     enabled: Boolean = true,
+    icon: ImageVector? = null,
     display: (Int) -> Int = { it },
 ) {
     // 拖动过程中只更新本地状态，松手时才写回偏好设置，避免每帧写一次 DataStore
@@ -177,23 +210,35 @@ fun IntSliderPreference(
         steps = step,
         valueText = "${display(sliderValue.toInt())}",
         enabled = enabled,
+        startAction = preferenceStartAction(icon, enabled),
     )
 }
 
 @Composable
-fun UrlPreference(title: String, url: String) = with(LocalContext.current) {
+fun UrlPreference(
+    title: String,
+    url: String,
+    icon: ImageVector? = null,
+) = with(LocalContext.current) {
     ArrowPreference(
         title = title,
         summary = url,
+        startAction = preferenceStartAction(icon),
         onClick = { openBrowser(url) },
     )
 }
 
 @Composable
-fun HtmlPreference(title: String, summary: AnnotatedString? = null, onClick: () -> Unit = {}) {
+fun HtmlPreference(
+    title: String,
+    summary: AnnotatedString? = null,
+    icon: ImageVector? = null,
+    onClick: () -> Unit = {},
+) {
     BasicComponent(
         title = title,
         summary = summary?.text,
+        startAction = preferenceStartAction(icon),
         onClick = onClick,
     )
 }
@@ -205,6 +250,7 @@ fun SimpleMenuPreferenceInt(
     @ArrayRes entry: Int,
     @ArrayRes entryValueRes: Int,
     state: MutableState<Int>,
+    icon: ImageVector? = null,
 ) {
     val entryArray = stringArrayResource(id = entry)
     val valuesArray = integerArrayResource(id = entryValueRes)
@@ -219,6 +265,7 @@ fun SimpleMenuPreferenceInt(
         visuals = liquidGlassPopupVisuals(),
         // 未显式给出说明时必须展示当前选中项，否则用户看不到自己选了什么
         showValue = true,
+        startAction = preferenceStartAction(icon),
         onSelectedIndexChange = { index ->
             if (index in valuesArray.indices) {
                 state.value = valuesArray[index]
@@ -228,7 +275,12 @@ fun SimpleMenuPreferenceInt(
 }
 
 @Composable
-fun WorkPreference(title: String, summary: String? = null, work: suspend CoroutineScope.() -> Unit) {
+fun WorkPreference(
+    title: String,
+    summary: String? = null,
+    icon: ImageVector? = null,
+    work: suspend CoroutineScope.() -> Unit,
+) {
     val coroutineScope = rememberCoroutineScope { Dispatchers.IO }
     var completed by remember { mutableStateOf(true) }
     if (!completed) {
@@ -237,6 +289,7 @@ fun WorkPreference(title: String, summary: String? = null, work: suspend Corouti
     BasicComponent(
         title = title,
         summary = summary,
+        startAction = preferenceStartAction(icon),
         onClick = {
             completed = false
             coroutineScope.launch(block = work).invokeOnCompletion { completed = true }
@@ -250,6 +303,7 @@ fun <I, O> LauncherPreference(
     summary: String? = null,
     contract: ActivityResultContract<I, O>,
     key: I,
+    icon: ImageVector? = null,
     work: suspend CoroutineScope.(O) -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope { Dispatchers.IO }
@@ -262,6 +316,7 @@ fun <I, O> LauncherPreference(
     BasicComponent(
         title = title,
         summary = summary,
+        startAction = preferenceStartAction(icon),
         onClick = {
             coroutineScope.launch {
                 val o = suspendCoroutine { cont ->

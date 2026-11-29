@@ -6,8 +6,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -16,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -25,14 +30,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ehviewer.core.ui.component.LiquidGlassSurface
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-// 分类胶囊数据面（宿主注入 flag/显示名；选中态统一使用主题实心 primary 底色 + 纯白文字）
+// 分类胶囊数据面（宿主注入 flag/显示名/360°色轮选中色/语义线性小图标；保留默认参数向后兼容）
 data class CategoryChipSpec(
     val flag: Int,
     val label: String,
     val color: Color = Color.Unspecified,
+    val icon: ImageVector? = null,
 )
 
 // 分类位掩码（与移动端 EhUtils.ALL_CATEGORY 同值）；「全部」态在 UI 层仅作高亮判定
@@ -116,6 +123,7 @@ internal fun CategoryAllPill(
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 14.dp,
     verticalPadding: Dp = 7.dp,
+    icon: ImageVector? = GalleryItemVisuals.allCategoriesIcon,
 ) {
     val haptic = LocalHapticFeedback.current
     val isAllSelected = selectedCategory == CategoryChipFlags.ALL || selectedCategory <= 0
@@ -133,7 +141,7 @@ internal fun CategoryAllPill(
                 .padding(horizontal = horizontalPadding, vertical = verticalPadding),
             contentAlignment = Alignment.Center,
         ) {
-            CategoryPillText(text = allLabel, selected = true, color = allText)
+            CategoryPillContent(text = allLabel, icon = icon, selected = true, color = allText)
         }
     } else {
         LiquidGlassSurface(
@@ -150,7 +158,7 @@ internal fun CategoryAllPill(
                 modifier = Modifier.padding(horizontal = horizontalPadding, vertical = verticalPadding),
                 contentAlignment = Alignment.Center,
             ) {
-                CategoryPillText(text = allLabel, selected = false, color = allText)
+                CategoryPillContent(text = allLabel, icon = icon, selected = false, color = allText)
             }
         }
     }
@@ -169,6 +177,7 @@ internal fun CategoryPill(
 ) {
     val haptic = LocalHapticFeedback.current
     val pillText = if (selected) Color.White else MiuixTheme.colorScheme.onSurface
+    val selectedBg = if (spec.color != Color.Unspecified) spec.color else MiuixTheme.colorScheme.primary
     val onClick = {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         if (selected) {
@@ -184,12 +193,12 @@ internal fun CategoryPill(
         Box(
             modifier = modifier
                 .clip(CircleShape)
-                .background(MiuixTheme.colorScheme.primary, CircleShape)
+                .background(selectedBg, CircleShape)
                 .clickable(role = Role.RadioButton, onClick = onClick)
                 .padding(horizontal = horizontalPadding, vertical = verticalPadding),
             contentAlignment = Alignment.Center,
         ) {
-            CategoryPillText(text = spec.label, selected = true, color = pillText)
+            CategoryPillContent(text = spec.label, icon = spec.icon, selected = true, color = pillText)
         }
     } else {
         LiquidGlassSurface(
@@ -206,20 +215,36 @@ internal fun CategoryPill(
                 modifier = Modifier.padding(horizontal = horizontalPadding, vertical = verticalPadding),
                 contentAlignment = Alignment.Center,
             ) {
-                CategoryPillText(text = spec.label, selected = false, color = pillText)
+                CategoryPillContent(text = spec.label, icon = spec.icon, selected = false, color = pillText)
             }
         }
     }
 }
 
 @Composable
-private fun CategoryPillText(text: String, selected: Boolean, color: Color) {
-    Text(
-        text = text,
-        fontSize = 13.sp,
-        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-        color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+private fun CategoryPillContent(
+    text: String,
+    icon: ImageVector?,
+    selected: Boolean,
+    color: Color,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(13.5.dp),
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+        }
+        Text(
+            text = text,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

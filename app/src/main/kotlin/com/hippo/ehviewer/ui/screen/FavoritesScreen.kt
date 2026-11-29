@@ -80,12 +80,13 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import moe.tarsin.coroutines.runSwallowingWithUI
 import moe.tarsin.navigate
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
+import com.ehviewer.core.ui.component.DropdownEntry
+import com.ehviewer.core.ui.component.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
+import com.ehviewer.core.ui.component.GlassIconDropdownMenu
+import com.ehviewer.core.ui.icons.outlined.Cloud
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -163,6 +164,7 @@ fun FavoritesTabContent(
         add(
             DropdownItem(
                 text = stringResource(id = R.string.local_favorites),
+                icon = MiuixIcons.Folder,
                 summary = localFavCount.toString(),
                 selected = urlBuilder.favCat == -2,
                 onClick = {
@@ -175,6 +177,7 @@ fun FavoritesTabContent(
             add(
                 DropdownItem(
                     text = stringResource(id = R.string.cloud_favorites),
+                    icon = EhIcons.Outlined.Cloud,
                     summary = Settings.favCloudCount.toString(),
                     selected = urlBuilder.favCat == -1,
                     onClick = {
@@ -188,6 +191,7 @@ fun FavoritesTabContent(
                     DropdownItem(
                         text = name,
                         summary = Settings.favCount[index].toString(),
+                        icon = MiuixIcons.Favorites,
                         selected = urlBuilder.favCat == index,
                         onClick = {
                             refresh(FavListUrlBuilder(index))

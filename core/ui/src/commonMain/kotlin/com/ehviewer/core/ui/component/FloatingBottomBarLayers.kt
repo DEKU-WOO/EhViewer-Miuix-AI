@@ -149,7 +149,8 @@ internal fun BottomBarBaseLayer(
                                 blur(25.dp.toPx(), 25.dp.toPx())
                             },
                             onDrawSurface = {
-                                drawRect(containerColor.copy(alpha = 0.65f))
+                                val blurBase = if (isDark) DreamyPurplePalette.DarkGlassBase else containerColor
+                                drawRect(blurBase.copy(alpha = 0.65f))
                             },
                         )
                     } else {

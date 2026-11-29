@@ -253,15 +253,29 @@ fun GalleryInfoGridItem(
 @Composable
 private fun CategoryChip(info: BaseGalleryInfo, status: GalleryItemStatus) {
     val categoryColor = GalleryItemVisuals.categoryColor(info.category, status.harmonizeColor)
-    Text(
-        text = labelOf(info.category),
+    val categoryTextColor = GalleryItemVisuals.categoryTextColor(categoryColor)
+    Row(
         modifier = Modifier
             .clip(SquircleShape(6.dp))
             .background(categoryColor)
-            .padding(vertical = 2.dp, horizontal = 6.dp),
-        color = GalleryItemVisuals.categoryTextColor(categoryColor),
-        style = MiuixTheme.textStyles.footnote2,
-    )
+            .padding(vertical = 2.dp, horizontal = 8.5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = GalleryItemVisuals.categoryIcon(info.category),
+            contentDescription = null,
+            tint = categoryTextColor,
+            modifier = Modifier.size(11.5.dp),
+        )
+        Spacer(modifier = Modifier.width(3.5.dp))
+        Text(
+            text = labelOf(info.category),
+            maxLines = 1,
+            softWrap = false,
+            color = categoryTextColor,
+            style = MiuixTheme.textStyles.footnote2,
+        )
+    }
 }
 
 // 网格卡右上角类目/页数徽标（对齐由调用方在 Box 作用域内传入）
@@ -307,4 +321,4 @@ private fun CategoryBadge(
 }
 
 @Composable
-private fun labelOf(category: Int): String = stringResource(GalleryItemVisuals.categoryLabelRes(category)).uppercase()
+private fun labelOf(category: Int): String = stringResource(GalleryItemVisuals.categoryLabelRes(category))

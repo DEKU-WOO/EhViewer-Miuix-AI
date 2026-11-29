@@ -15,6 +15,17 @@
   -->
 <resources>
     <!-- Theme -->
+    <!-- Category -->
+    <string name="doujinshi">同人</string>
+    <string name="manga">漫畫</string>
+    <string name="non_h">清水</string>
+    <string name="artist_cg">畫集</string>
+    <string name="game_cg">遊戲</string>
+    <string name="image_set">圖集</string>
+    <string name="western">歐美</string>
+    <string name="cosplay">扮裝</string>
+    <string name="asian_porn">寫真</string>
+    <string name="misc">其他</string>
     <string name="homepage">首頁</string>
     <string name="subscription">訂閱</string>
     <string name="whats_hot">熱門</string>

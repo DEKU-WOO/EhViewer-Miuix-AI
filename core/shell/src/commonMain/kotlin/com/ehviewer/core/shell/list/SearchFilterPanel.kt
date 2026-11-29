@@ -66,6 +66,7 @@ private val FilterChipVerticalPadding = 7.dp
 private fun EqualInnerPaddingChipRow(
     modifier: Modifier = Modifier,
     horizontalGap: Dp = FilterRowHorizontalGap,
+    equalColumns: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     Layout(
@@ -81,57 +82,65 @@ private fun EqualInnerPaddingChipRow(
         val totalGaps = gapPx * (count - 1)
         val availableWidth = (rowWidth - totalGaps).coerceAtLeast(0)
 
-        val intrinsics = IntArray(count) { i ->
-            measurables[i].maxIntrinsicWidth(Constraints.Infinity).coerceAtLeast(0)
-        }
-        val totalIntrinsic = intrinsics.sum()
         val targetWidths = IntArray(count)
 
-        if (totalIntrinsic <= availableWidth) {
-            // 正常情况：将剩余空白均分给每个胶囊，余数像素均匀补齐以保证整行左右边缘严格齐平
-            val delta = availableWidth - totalIntrinsic
-            val baseExtra = delta / count
-            val remainder = delta % count
+        if (equalColumns) {
+            val baseWidth = availableWidth / count
+            val remainder = availableWidth % count
             for (i in 0 until count) {
-                targetWidths[i] = intrinsics[i] + baseExtra + if (i < remainder) 1 else 0
+                targetWidths[i] = baseWidth + if (i < remainder) 1 else 0
             }
         } else {
-            // 极端长文本保护：不超过均分宽度的短项保留固有宽度，超长项按比例分摊剩余宽度并单行省略
-            val fairShare = availableWidth / count
-            var fixedSum = 0
-            var overflowSum = 0
-            for (i in 0 until count) {
-                if (intrinsics[i] <= fairShare) {
-                    fixedSum += intrinsics[i]
-                } else {
-                    overflowSum += intrinsics[i]
-                }
+            val intrinsics = IntArray(count) { i ->
+                measurables[i].maxIntrinsicWidth(Constraints.Infinity).coerceAtLeast(0)
             }
-            val remainingForOverflow = (availableWidth - fixedSum).coerceAtLeast(0)
-            var assigned = 0
-            val overflowIndices = mutableListOf<Int>()
-            for (i in 0 until count) {
-                if (intrinsics[i] <= fairShare) {
-                    targetWidths[i] = intrinsics[i]
-                    assigned += targetWidths[i]
-                } else {
-                    overflowIndices.add(i)
-                    val w = if (overflowSum > 0) {
-                        (remainingForOverflow.toLong() * intrinsics[i] / overflowSum).toInt()
+            val totalIntrinsic = intrinsics.sum()
+            if (totalIntrinsic <= availableWidth) {
+                // 正常情况：将剩余空白均分给每个胶囊，余数像素均匀补齐以保证整行左右边缘严格齐平
+                val delta = availableWidth - totalIntrinsic
+                val baseExtra = delta / count
+                val remainder = delta % count
+                for (i in 0 until count) {
+                    targetWidths[i] = intrinsics[i] + baseExtra + if (i < remainder) 1 else 0
+                }
+            } else {
+                // 极端长文本保护：不超过均分宽度的短项保留固有宽度，超长项按比例分摊剩余宽度并单行省略
+                val fairShare = availableWidth / count
+                var fixedSum = 0
+                var overflowSum = 0
+                for (i in 0 until count) {
+                    if (intrinsics[i] <= fairShare) {
+                        fixedSum += intrinsics[i]
                     } else {
-                        fairShare
+                        overflowSum += intrinsics[i]
                     }
-                    targetWidths[i] = w.coerceAtLeast(0)
-                    assigned += targetWidths[i]
                 }
-            }
-            var leftover = availableWidth - assigned
-            var idx = 0
-            while (leftover > 0 && overflowIndices.isNotEmpty()) {
-                val targetIndex = overflowIndices[idx % overflowIndices.size]
-                targetWidths[targetIndex] += 1
-                leftover -= 1
-                idx += 1
+                val remainingForOverflow = (availableWidth - fixedSum).coerceAtLeast(0)
+                var assigned = 0
+                val overflowIndices = mutableListOf<Int>()
+                for (i in 0 until count) {
+                    if (intrinsics[i] <= fairShare) {
+                        targetWidths[i] = intrinsics[i]
+                        assigned += targetWidths[i]
+                    } else {
+                        overflowIndices.add(i)
+                        val w = if (overflowSum > 0) {
+                            (remainingForOverflow.toLong() * intrinsics[i] / overflowSum).toInt()
+                        } else {
+                            fairShare
+                        }
+                        targetWidths[i] = w.coerceAtLeast(0)
+                        assigned += targetWidths[i]
+                    }
+                }
+                var leftover = availableWidth - assigned
+                var idx = 0
+                while (leftover > 0 && overflowIndices.isNotEmpty()) {
+                    val targetIndex = overflowIndices[idx % overflowIndices.size]
+                    targetWidths[targetIndex] += 1
+                    leftover -= 1
+                    idx += 1
+                }
             }
         }
 
@@ -182,32 +191,28 @@ fun SearchFilterPanel(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(FilterRowVerticalGap),
     ) {
-        // 第 1 行：全部、DOUJINSHI、MANGA
-        EqualInnerPaddingChipRow {
-            CategoryAllPill(
-                selectedCategory = selectedCategory,
-                allLabel = allCategoriesLabel,
-                onSelectCategory = onCategoryChange,
-                horizontalPadding = FilterChipMinHorizontalPadding,
-                verticalPadding = FilterChipVerticalPadding,
-            )
-            categories.drop(0).take(2).forEach { spec ->
-                CategoryPill(
-                    spec = spec,
-                    selected = selectedCategory > 0 && selectedCategory and spec.flag != 0,
-                    isAllSelected = isAllSelected,
-                    currentSelection = selectedCategory,
-                    onSelectCategory = onCategoryChange,
-                    horizontalPadding = FilterChipMinHorizontalPadding,
-                    verticalPadding = FilterChipVerticalPadding,
-                )
+        // 第 1 行（3 列等宽）：同人（DOUJINSHI）、漫画（MANGA）、清水（NON-H）
+        val row1 = categories.take(3)
+        if (row1.isNotEmpty()) {
+            EqualInnerPaddingChipRow(equalColumns = true) {
+                row1.forEach { spec ->
+                    CategoryPill(
+                        spec = spec,
+                        selected = selectedCategory > 0 && selectedCategory and spec.flag != 0,
+                        isAllSelected = isAllSelected,
+                        currentSelection = selectedCategory,
+                        onSelectCategory = onCategoryChange,
+                        horizontalPadding = FilterChipMinHorizontalPadding,
+                        verticalPadding = FilterChipVerticalPadding,
+                    )
+                }
             }
         }
 
-        // 第 2 行：ARTIST CG、GAME CG、COSPLAY
-        val row2 = categories.drop(2).take(3)
+        // 第 2 行（3 列等宽）：画集（ARTIST CG）、游戏（GAME CG）、图集（IMAGE SET）
+        val row2 = categories.drop(3).take(3)
         if (row2.isNotEmpty()) {
-            EqualInnerPaddingChipRow {
+            EqualInnerPaddingChipRow(equalColumns = true) {
                 row2.forEach { spec ->
                     CategoryPill(
                         spec = spec,
@@ -222,10 +227,10 @@ fun SearchFilterPanel(
             }
         }
 
-        // 第 3 行：WESTERN、NON-H、IMAGE SET
-        val row3 = categories.drop(5).take(3)
+        // 第 3 行（3 列等宽）：欧美（WESTERN）、扮装（COSPLAY）、写真（ASIAN PORN）
+        val row3 = categories.drop(6).take(3)
         if (row3.isNotEmpty()) {
-            EqualInnerPaddingChipRow {
+            EqualInnerPaddingChipRow(equalColumns = true) {
                 row3.forEach { spec ->
                     CategoryPill(
                         spec = spec,
@@ -240,22 +245,26 @@ fun SearchFilterPanel(
             }
         }
 
-        // 第 4 行：ASIAN PORN、MISC
-        val row4 = categories.drop(8)
-        if (row4.isNotEmpty()) {
-            EqualInnerPaddingChipRow {
-                row4.forEach { spec ->
-                    CategoryPill(
-                        spec = spec,
-                        selected = selectedCategory > 0 && selectedCategory and spec.flag != 0,
-                        isAllSelected = isAllSelected,
-                        currentSelection = selectedCategory,
-                        onSelectCategory = onCategoryChange,
-                        horizontalPadding = FilterChipMinHorizontalPadding,
-                        verticalPadding = FilterChipVerticalPadding,
-                    )
-                }
+        // 第 4 行（2 个等宽半宽大按钮）：其他（MISC）、全部（All toggle）
+        EqualInnerPaddingChipRow(equalColumns = true) {
+            categories.drop(9).forEach { spec ->
+                CategoryPill(
+                    spec = spec,
+                    selected = selectedCategory > 0 && selectedCategory and spec.flag != 0,
+                    isAllSelected = isAllSelected,
+                    currentSelection = selectedCategory,
+                    onSelectCategory = onCategoryChange,
+                    horizontalPadding = FilterChipMinHorizontalPadding,
+                    verticalPadding = FilterChipVerticalPadding,
+                )
             }
+            CategoryAllPill(
+                selectedCategory = selectedCategory,
+                allLabel = allCategoriesLabel,
+                onSelectCategory = onCategoryChange,
+                horizontalPadding = FilterChipMinHorizontalPadding,
+                verticalPadding = FilterChipVerticalPadding,
+            )
         }
 
         // 第 5 行：语言、星标、页数（动态显示所选语言、星级与页数范围）

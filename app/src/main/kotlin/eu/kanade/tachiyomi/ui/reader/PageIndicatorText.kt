@@ -31,7 +31,7 @@ fun PageIndicatorText(
         letterSpacing = 1.sp,
     )
     val strokeStyle = style.copy(
-        color = Color(0xFF1E1624),
+        color = Color(0xFF251D33),
         drawStyle = Stroke(width = 4f),
     )
 

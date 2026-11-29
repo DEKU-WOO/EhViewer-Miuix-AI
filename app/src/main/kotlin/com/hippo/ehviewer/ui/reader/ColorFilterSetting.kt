@@ -1,11 +1,13 @@
 package com.hippo.ehviewer.ui.reader
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -13,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -23,13 +26,19 @@ import androidx.core.graphics.green
 import androidx.core.graphics.red
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.ui.component.RollingNumber
+import com.ehviewer.core.ui.theme.activeAccentColor
 import com.hippo.ehviewer.Settings
 import com.hippo.ehviewer.asMutableState
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Clear
+import top.yukonga.miuix.kmp.icon.extended.Filter
+import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.extended.Show
 import top.yukonga.miuix.kmp.icon.extended.Theme
+import top.yukonga.miuix.kmp.icon.extended.Tune
 
 /**
  * Reader colour-filter settings.
@@ -54,11 +63,16 @@ fun ColorFilterSetting() = Column(modifier = Modifier.verticalScroll(rememberScr
             SwitchChoice(
                 title = stringResource(id = R.string.pref_custom_brightness),
                 field = customBrightness,
+                icon = MiuixIcons.Show,
             )
             AnimatedVisibility(visible = customBrightness.value) {
                 val brightness = Settings.customBrightnessValue.asMutableState()
                 SliderChoice(
-                    startSlot = { Icon(imageVector = MiuixIcons.Theme, contentDescription = null) },
+                    startSlot = {
+                        Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                            Icon(imageVector = MiuixIcons.Theme, contentDescription = null, tint = activeAccentColor(), modifier = Modifier.size(22.dp))
+                        }
+                    },
                     endSlot = { RollingNumber(number = brightness.value, length = 3) },
                     range = -75..100,
                     field = brightness,
@@ -68,6 +82,7 @@ fun ColorFilterSetting() = Column(modifier = Modifier.verticalScroll(rememberScr
             SwitchChoice(
                 title = stringResource(id = R.string.pref_custom_color_filter),
                 field = colorFilter,
+                icon = MiuixIcons.Filter,
             )
             AnimatedVisibility(visible = colorFilter.value) {
                 var color by Settings.colorFilterValue.asMutableState()
@@ -82,25 +97,25 @@ fun ColorFilterSetting() = Column(modifier = Modifier.verticalScroll(rememberScr
                 color = (a shl 24) or (r shl 16) or (g shl 8) or (b)
                 Column {
                     SliderChoice(
-                        startSlot = { Text(text = "R") },
+                        startSlot = { Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) { Text(text = "R") } },
                         endSlot = { RollingNumber(number = r, length = 3) },
                         range = 0..255,
                         field = rf,
                     )
                     SliderChoice(
-                        startSlot = { Text(text = "G") },
+                        startSlot = { Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) { Text(text = "G") } },
                         endSlot = { RollingNumber(number = g, length = 3) },
                         range = 0..255,
                         field = gf,
                     )
                     SliderChoice(
-                        startSlot = { Text(text = "B") },
+                        startSlot = { Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) { Text(text = "B") } },
                         endSlot = { RollingNumber(number = b, length = 3) },
                         range = 0..255,
                         field = bf,
                     )
                     SliderChoice(
-                        startSlot = { Text(text = "A") },
+                        startSlot = { Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) { Text(text = "A") } },
                         endSlot = { RollingNumber(number = a, length = 3) },
                         range = 0..255,
                         field = af,
@@ -112,14 +127,17 @@ fun ColorFilterSetting() = Column(modifier = Modifier.verticalScroll(rememberScr
                 entries = stringArrayResource(id = com.hippo.ehviewer.R.array.color_filter_modes),
                 values = listOf(0, 1, 2, 3, 4, 5),
                 field = Settings.colorFilterMode.asMutableState(),
+                icon = MiuixIcons.Tune,
             )
             SwitchChoice(
                 title = stringResource(id = R.string.pref_grayscale),
                 field = Settings.grayScale.asMutableState(),
+                icon = MiuixIcons.Clear,
             )
             SwitchChoice(
                 title = stringResource(id = R.string.pref_inverted_colors),
                 field = Settings.invertedColors.asMutableState(),
+                icon = MiuixIcons.Refresh,
             )
         }
     }

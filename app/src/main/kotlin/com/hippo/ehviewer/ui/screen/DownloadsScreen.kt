@@ -132,8 +132,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import moe.tarsin.navigate
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
+import com.ehviewer.core.ui.component.DropdownEntry
+import com.ehviewer.core.ui.component.DropdownItem
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -148,11 +148,21 @@ import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.GridView
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.More
+import top.yukonga.miuix.kmp.icon.extended.Add
+import top.yukonga.miuix.kmp.icon.extended.All
+import top.yukonga.miuix.kmp.icon.extended.Contacts
+import top.yukonga.miuix.kmp.icon.extended.Folder
+import top.yukonga.miuix.kmp.icon.extended.Layers
 import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.extended.Pin
+import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.extended.Sort
+import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.icon.extended.Pause
 import top.yukonga.miuix.kmp.icon.extended.Play
 import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
+import com.ehviewer.core.ui.component.GlassIconDropdownMenu
+import com.ehviewer.core.ui.icons.outlined.Label
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -305,6 +315,7 @@ fun DownloadsTabContent(
         add(
             DropdownItem(
                 text = allName,
+                icon = MiuixIcons.All,
                 summary = totalCount.toString(),
                 selected = filterState.label == "",
                 onClick = { switchLabel("") },
@@ -313,6 +324,7 @@ fun DownloadsTabContent(
         add(
             DropdownItem(
                 text = emptyLabelName,
+                icon = if (filterMode == DownloadsFilterMode.CUSTOM) MiuixIcons.Folder else MiuixIcons.Contacts,
                 summary = downloadsCount.getOrDefault(null, 0).toString(),
                 selected = filterState.label == null,
                 onClick = { switchLabel(null) },
@@ -323,6 +335,7 @@ fun DownloadsTabContent(
                 add(
                     DropdownItem(
                         text = entry.displayName,
+                        icon = if (filterMode == DownloadsFilterMode.CUSTOM) EhIcons.Outlined.Label else MiuixIcons.Contacts,
                         summary = entry.count.toString(),
                         selected = filterState.label == entry.label,
                         onClick = { switchLabel(entry.label) },
@@ -333,7 +346,8 @@ fun DownloadsTabContent(
         if (filterMode == DownloadsFilterMode.CUSTOM) {
             add(
                 DropdownItem(
-                    text = "+ 新建标签",
+                    text = "新建标签",
+                    icon = MiuixIcons.Add,
                     onClick = {
                         launch {
                             val text = awaitInputText(title = newLabel, hint = labelsStr) { text ->
@@ -496,6 +510,7 @@ fun DownloadsTabContent(
                 items = listOf(
                     DropdownItem(
                         text = labelsStr,
+                        icon = EhIcons.Outlined.Label,
                         children = labelChildren,
                         onClick = {
                             launch {
@@ -600,14 +615,17 @@ fun DownloadsTabContent(
                     ),
                     DropdownItem(
                         text = startAllStr,
+                        icon = MiuixIcons.Play,
                         onClick = { DownloadService.startService(DownloadService.ACTION_START_ALL) },
                     ),
                     DropdownItem(
                         text = stopAllStr,
+                        icon = MiuixIcons.Pause,
                         onClick = { launchIO { DownloadManager.stopAllDownload() } },
                     ),
                     DropdownItem(
                         text = resetProgressStr,
+                        icon = MiuixIcons.Refresh,
                         onClick = {
                             launchIO {
                                 awaitConfirmationOrCancel(
@@ -624,6 +642,7 @@ fun DownloadsTabContent(
                     ),
                     DropdownItem(
                         text = startAllReversedStr,
+                        icon = MiuixIcons.Sort,
                         onClick = {
                             val gidList = list.filter { it.state != DownloadInfo.STATE_FINISH }.asReversed().mapToLongArray(DownloadInfo::gid)
                             DownloadService.startRangeDownload(gidList)
@@ -632,6 +651,7 @@ fun DownloadsTabContent(
                     // 原多选悬浮组里的「移动标签」入口，改为对当前列表整体移动
                     DropdownItem(
                         text = moveLabelStr,
+                        icon = MiuixIcons.MoveFile,
                         onClick = {
                             val infoList = list.toList()
                             val targetIds = infoList.map { it.gid }
@@ -1010,6 +1030,7 @@ private fun DownloadLabelPanel(
         LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
             item {
                 DownloadLabelPanelRow(
+                    icon = MiuixIcons.All,
                     name = allName,
                     count = allCount,
                     selected = selectedLabel == "",
@@ -1018,6 +1039,7 @@ private fun DownloadLabelPanel(
             }
             item {
                 DownloadLabelPanelRow(
+                    icon = if (labelMode) MiuixIcons.Folder else MiuixIcons.Contacts,
                     name = defaultName,
                     count = defaultCount,
                     selected = selectedLabel == null,
@@ -1026,6 +1048,7 @@ private fun DownloadLabelPanel(
             }
             items(entries) { entry ->
                 DownloadLabelPanelRow(
+                    icon = if (labelMode) EhIcons.Outlined.Label else MiuixIcons.Contacts,
                     name = entry.displayName,
                     count = entry.count,
                     selected = selectedLabel == entry.label,
@@ -1037,11 +1060,12 @@ private fun DownloadLabelPanel(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
         if (labelMode) {
-            DownloadLabelPanelAction(text = "+ 新建标签", onClick = onCreate)
-            DownloadLabelPanelAction(text = "管理标签", onClick = onManage)
-            DownloadLabelPanelAction(text = "默认下载标签", onClick = onDefaultLabel)
+            DownloadLabelPanelAction(text = "新建标签",
+                    icon = MiuixIcons.Add, onClick = onCreate)
+            DownloadLabelPanelAction(icon = MiuixIcons.Tune, text = "管理标签", onClick = onManage)
+            DownloadLabelPanelAction(icon = MiuixIcons.Pin, text = "默认下载标签", onClick = onDefaultLabel)
         }
-        DownloadLabelPanelAction(text = "分组方式", onClick = onGroupingMode)
+        DownloadLabelPanelAction(icon = MiuixIcons.Layers, text = "分组方式", onClick = onGroupingMode)
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.End,
@@ -1054,6 +1078,7 @@ private fun DownloadLabelPanel(
 
 @Composable
 private fun DownloadLabelPanelRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     name: String,
     count: Int,
     selected: Boolean,
@@ -1071,6 +1096,13 @@ private fun DownloadLabelPanelRow(
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = activeAccentColor(),
+        )
+        Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = "$name [$count]",
             modifier = Modifier.weight(1f),
@@ -1090,6 +1122,7 @@ private fun DownloadLabelPanelRow(
 
 @Composable
 private fun DownloadLabelPanelAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     text: String,
     onClick: () -> Unit,
 ) {
@@ -1100,6 +1133,13 @@ private fun DownloadLabelPanelAction(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = activeAccentColor(),
+        )
+        Spacer(modifier = Modifier.width(10.dp))
         Text(text = text, style = MiuixTheme.textStyles.body1)
     }
 }

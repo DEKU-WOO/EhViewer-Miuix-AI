@@ -42,6 +42,14 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Contacts
+import top.yukonga.miuix.kmp.icon.extended.File
+import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.icon.extended.Link
+import top.yukonga.miuix.kmp.icon.extended.Notes
+import top.yukonga.miuix.kmp.icon.extended.TopDownloads
+import top.yukonga.miuix.kmp.icon.extended.Update
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -114,27 +122,33 @@ fun AnimatedVisibilityScope.AboutScreen(navigator: DestinationsNavigator) = Scre
                     Preference(
                         title = stringResource(id = R.string.settings_about_disclaimer),
                         summary = stringResource(id = R.string.settings_about_declaration_summary),
+                        icon = MiuixIcons.Info,
                         onClick = ::showDisclaimer,
                     )
                     HtmlPreference(
                         title = stringResource(id = R.string.settings_about_author),
                         summary = author(),
+                        icon = MiuixIcons.Contacts,
                     )
                     UrlPreference(
                         title = stringResource(id = R.string.settings_about_latest_release),
                         url = RELEASE_URL,
+                        icon = MiuixIcons.TopDownloads,
                     )
                     UrlPreference(
                         title = stringResource(id = R.string.settings_about_source),
                         url = REPO_URL,
+                        icon = MiuixIcons.Link,
                     )
                     ArrowPreference(
                         title = stringResource(id = R.string.license),
+                        startAction = preferenceStartAction(MiuixIcons.File),
                         onClick = { navigate(LicenseScreenDestination) },
                     )
                     Preference(
                         title = stringResource(id = R.string.settings_about_version),
                         summary = versionCode(),
+                        icon = MiuixIcons.Notes,
                     )
                 }
 
@@ -147,6 +161,7 @@ fun AnimatedVisibilityScope.AboutScreen(navigator: DestinationsNavigator) = Scre
                     ArrowPreference(
                         title = stringResource(id = R.string.settings_about_check_for_updates),
                         summary = stringResource(id = R.string.update_pref_manual_check_idle),
+                        startAction = preferenceStartAction(MiuixIcons.Update),
                         onClick = { navigate(UpdateScreenDestination) },
                     )
                 }

@@ -38,6 +38,11 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.icon.extended.Hide
+import top.yukonga.miuix.kmp.icon.extended.Lock
+import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Destination<RootGraph>
@@ -79,6 +84,7 @@ fun AnimatedVisibilityScope.PrivacyScreen(navigator: DestinationsNavigator) = Sc
                         title = stringResource(id = R.string.settings_privacy_require_unlock),
                         state = security,
                         enabled = isAuthenticationSupported(),
+                        icon = MiuixIcons.Lock,
                     )
                     AnimatedVisibility(visible = security.value) {
                         val securityDelay = Settings.securityDelay.asMutableState()
@@ -93,12 +99,14 @@ fun AnimatedVisibilityScope.PrivacyScreen(navigator: DestinationsNavigator) = Sc
                             summary = summary,
                             state = securityDelay,
                             enabled = isAuthenticationSupported(),
+                            icon = MiuixIcons.Timer,
                         )
                     }
                     SwitchPreference(
                         title = stringResource(id = R.string.settings_privacy_secure),
                         summary = stringResource(id = R.string.settings_privacy_secure_summary),
                         state = Settings.enabledSecurity.asMutableState(),
+                        icon = MiuixIcons.Hide,
                     )
                 }
 
@@ -108,6 +116,7 @@ fun AnimatedVisibilityScope.PrivacyScreen(navigator: DestinationsNavigator) = Sc
                     Preference(
                         title = stringResource(id = R.string.clear_search_history),
                         summary = stringResource(id = R.string.clear_search_history_summary),
+                        icon = MiuixIcons.Delete,
                     ) {
                         launch {
                             awaitConfirmationOrCancel(

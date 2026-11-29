@@ -261,20 +261,28 @@ fun GalleryDetailHeaderCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val categoryColor = EhUtils.getCategoryColor(info.category)
-                    val categoryText = EhUtils.getCategory(info.category).uppercase()
-                    Box(
+                    val categoryTextColor = EhUtils.getCategoryTextColor(categoryColor)
+                    val categoryText = EhUtils.getCategoryLabel(info.category)
+                    Row(
                         modifier = Modifier
                             .clip(SquircleShape(6.dp))
                             .background(categoryColor)
                             .clickable(role = Role.Button, onClick = onCategoryChipClick)
-                            .padding(vertical = 2.dp, horizontal = 7.dp),
-                        contentAlignment = Alignment.Center,
+                            .padding(vertical = 2.dp, horizontal = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Icon(
+                            imageVector = EhUtils.getCategoryIcon(info.category),
+                            contentDescription = null,
+                            tint = categoryTextColor,
+                            modifier = Modifier.size(12.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = categoryText,
                             maxLines = 1,
                             softWrap = false,
-                            color = EhUtils.getCategoryTextColor(categoryColor),
+                            color = categoryTextColor,
                             style = subMetaStyle,
                         )
                     }

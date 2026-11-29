@@ -48,16 +48,22 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import moe.tarsin.coroutines.runSwallowingWithUI
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
+import com.ehviewer.core.ui.component.DropdownEntry
+import com.ehviewer.core.ui.component.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Contacts
+import top.yukonga.miuix.kmp.icon.extended.BankCards
+import top.yukonga.miuix.kmp.icon.extended.Image
+import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.icon.extended.Promotions
+import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.RemoveContact
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
+import top.yukonga.miuix.kmp.icon.extended.Timer
+import com.ehviewer.core.ui.component.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 
@@ -113,11 +119,11 @@ fun AvatarIcon() {
             items = buildList {
                 result.fold(
                     ifEmpty = {
-                        add(DropdownItem(text = placeholder, enabled = false))
+                        add(DropdownItem(text = placeholder, enabled = false, icon = MiuixIcons.Timer))
                     },
                     ifSome = { current ->
                         when (current) {
-                            is Either.Left -> add(DropdownItem(text = current.value, enabled = false))
+                            is Either.Left -> add(DropdownItem(text = current.value, enabled = false, icon = MiuixIcons.Info))
                             is Either.Right -> {
                                 val (limits, funds) = current.value
                                 val limitSummary = when (limits.maximum) {
@@ -132,8 +138,8 @@ fun AvatarIcon() {
                                         enabled = false,
                                     ),
                                 )
-                                add(DropdownItem(text = "GP", summary = funds.gp.toString(), enabled = false))
-                                add(DropdownItem(text = "Credits", summary = funds.credit.toString(), enabled = false))
+                                add(DropdownItem(text = "GP", summary = funds.gp.toString(), enabled = false, icon = MiuixIcons.BankCards))
+                                add(DropdownItem(text = "Credits", summary = funds.credit.toString(), enabled = false, icon = MiuixIcons.Promotions))
                                 if (limits.resetCost > 0) {
                                     add(
                                         DropdownItem(

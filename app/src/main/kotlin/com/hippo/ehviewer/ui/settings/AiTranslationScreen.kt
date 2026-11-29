@@ -74,6 +74,11 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.MindMap
+import top.yukonga.miuix.kmp.icon.extended.Settings as SettingsIcon
+import top.yukonga.miuix.kmp.icon.extended.Translate
+import top.yukonga.miuix.kmp.icon.extended.Tune
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.Show
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -337,6 +342,7 @@ fun AnimatedVisibilityScope.AiTranslationScreen(navigator: DestinationsNavigator
                         title = stringResource(id = R.string.settings_ai_translation_enable),
                         summary = stringResource(id = R.string.settings_ai_translation_enable_summary),
                         state = Settings.aiTranslationEnabled.asMutableState(),
+                        icon = MiuixIcons.Translate,
                     )
                 }
                 Card(
@@ -347,6 +353,7 @@ fun AnimatedVisibilityScope.AiTranslationScreen(navigator: DestinationsNavigator
                     val mode = Settings.aiTranslationMode.asMutableState()
                     GlassDropdownPreference(
                         title = stringResource(id = R.string.settings_ai_translation_mode),
+                        startAction = preferenceStartAction(MiuixIcons.Tune),
                         backdrop = backdrop,
                         visuals = liquidGlassPopupVisuals(),
                         items = listOf(
@@ -368,6 +375,7 @@ fun AnimatedVisibilityScope.AiTranslationScreen(navigator: DestinationsNavigator
                     if (profiles.isNotEmpty()) {
                         GlassDropdownPreference(
                             title = stringResource(id = R.string.settings_ai_translation_profile),
+                            startAction = preferenceStartAction(MiuixIcons.SettingsIcon),
                             backdrop = backdrop,
                             visuals = liquidGlassPopupVisuals(),
                             items = profiles.map { it.name },
@@ -437,6 +445,7 @@ fun AnimatedVisibilityScope.AiTranslationScreen(navigator: DestinationsNavigator
                                 )
                                 GlassDropdownPreference(
                                     title = stringResource(R.string.settings_ai_translation_model_select),
+                                    startAction = preferenceStartAction(MiuixIcons.MindMap),
                                     backdrop = backdrop,
                                     visuals = liquidGlassPopupVisuals(),
                                     items = profile.models,

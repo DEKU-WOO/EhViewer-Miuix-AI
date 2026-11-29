@@ -63,7 +63,31 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Album
+import top.yukonga.miuix.kmp.icon.extended.All
+import top.yukonga.miuix.kmp.icon.extended.Contacts
 import top.yukonga.miuix.kmp.icon.extended.Copy
+import top.yukonga.miuix.kmp.icon.extended.Create
+import top.yukonga.miuix.kmp.icon.extended.Favorites
+import top.yukonga.miuix.kmp.icon.extended.Filter
+import top.yukonga.miuix.kmp.icon.extended.GridView
+import top.yukonga.miuix.kmp.icon.extended.Hide
+import top.yukonga.miuix.kmp.icon.extended.Home
+import top.yukonga.miuix.kmp.icon.extended.Image
+import top.yukonga.miuix.kmp.icon.extended.Link
+import top.yukonga.miuix.kmp.icon.extended.ListView
+import top.yukonga.miuix.kmp.icon.extended.Messages
+import top.yukonga.miuix.kmp.icon.extended.MoreCircle
+import top.yukonga.miuix.kmp.icon.extended.Notes
+import top.yukonga.miuix.kmp.icon.extended.Photos
+import top.yukonga.miuix.kmp.icon.extended.Promotions
+import top.yukonga.miuix.kmp.icon.extended.Settings as SettingsIcon
+import top.yukonga.miuix.kmp.icon.extended.Show
+import top.yukonga.miuix.kmp.icon.extended.Theme
+import top.yukonga.miuix.kmp.icon.extended.Timer
+import top.yukonga.miuix.kmp.icon.extended.Translate
+import top.yukonga.miuix.kmp.icon.extended.Tune
+import top.yukonga.miuix.kmp.icon.extended.WorldClock
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Destination<RootGraph>
@@ -107,6 +131,7 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                         Preference(
                             title = stringResource(id = R.string.account_name),
                             summary = displayName,
+                            icon = MiuixIcons.Contacts,
                         ) {
                             launch {
                                 val cookies = EhCookieStore.getIdentityCookies()
@@ -148,14 +173,17 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                             entry = com.hippo.ehviewer.R.array.gallery_site_entries,
                             entryValueRes = com.hippo.ehviewer.R.array.gallery_site_entry_values,
                             state = gallerySite,
+                            icon = MiuixIcons.WorldClock,
                         )
                         Preference(
                             title = stringResource(id = R.string.settings_u_config),
                             summary = stringResource(id = R.string.settings_u_config_summary),
+                            icon = MiuixIcons.SettingsIcon,
                         ) { navigate(UConfigScreenDestination) }
                         Preference(
                             title = stringResource(id = R.string.settings_my_tags),
                             summary = stringResource(id = R.string.settings_my_tags_summary),
+                            icon = MiuixIcons.Tune,
                         ) { navigate(MyTagsScreenDestination) }
                     }
                 }
@@ -177,6 +205,7 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                     Preference(
                         title = stringResource(id = R.string.default_favorites_collection),
                         summary = summary,
+                        icon = MiuixIcons.Favorites,
                     ) {
                         launch {
                             val items = buildList {
@@ -198,6 +227,7 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                         entry = com.hippo.ehviewer.R.array.launch_page_entries,
                         entryValueRes = com.hippo.ehviewer.R.array.launch_page_entry_values,
                         state = Settings.launchPage.asMutableState(),
+                        icon = MiuixIcons.Home,
                     )
                     val listMode = Settings.listMode.asMutableState()
                     SimpleMenuPreferenceInt(
@@ -205,6 +235,7 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                         entry = com.hippo.ehviewer.R.array.list_mode_entries,
                         entryValueRes = com.hippo.ehviewer.R.array.list_mode_entry_values,
                         state = listMode,
+                        icon = MiuixIcons.ListView,
                     )
                     AnimatedVisibility(visible = listMode.value == 0) {
                         Column {
@@ -214,6 +245,7 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                                 step = 7,
                                 title = stringResource(id = R.string.list_tile_thumb_size),
                                 state = Settings.listThumbSize.asMutableState(),
+                                icon = MiuixIcons.Image,
                             )
                             SimpleMenuPreferenceInt(
                                 title = stringResource(id = R.string.settings_eh_detail_size),
@@ -221,6 +253,7 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                                 entry = com.hippo.ehviewer.R.array.detail_size_entries,
                                 entryValueRes = com.hippo.ehviewer.R.array.detail_size_entry_values,
                                 state = Settings.detailSize.asMutableState(),
+                                icon = MiuixIcons.Notes,
                             )
                         }
                     }
@@ -229,6 +262,7 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                         minValue = 1,
                         title = stringResource(id = R.string.settings_eh_thumb_columns),
                         state = Settings.thumbColumns.asMutableState(),
+                        icon = MiuixIcons.GridView,
                     )
                     IntSliderPreference(
                         maxValue = AdaptiveBreakpoints.THUMB_COLUMNS_MAX,
@@ -236,26 +270,31 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                         title = stringResource(id = R.string.settings_eh_thumb_columns_land),
                         summary = stringResource(id = R.string.settings_eh_thumb_columns_land_summary),
                         state = Settings.thumbColumnsLand.asMutableState(),
+                        icon = MiuixIcons.Photos,
                     )
                     SimpleMenuPreferenceInt(
                         title = stringResource(id = R.string.settings_eh_detail_layout),
                         entry = com.hippo.ehviewer.R.array.gallery_detail_layout_entries,
                         entryValueRes = com.hippo.ehviewer.R.array.gallery_detail_layout_entry_values,
                         state = Settings.galleryDetailLayout.asMutableState(),
+                        icon = MiuixIcons.All,
                     )
                     SwitchPreference(
                         title = stringResource(id = R.string.settings_eh_show_gallery_pages),
                         summary = stringResource(id = R.string.settings_eh_show_gallery_pages_summary),
                         state = Settings.showGalleryPages.asMutableState(),
+                        icon = MiuixIcons.Album,
                     )
                     SwitchPreference(
                         title = stringResource(id = R.string.settings_eh_show_reading_progress),
                         summary = stringResource(id = R.string.settings_eh_show_reading_progress_summary),
                         state = Settings.showReadingProgress.asMutableState(),
+                        icon = MiuixIcons.Show,
                     )
                     SwitchPreference(
                         title = stringResource(id = R.string.settings_eh_show_vote_status),
                         state = Settings.showVoteStatus.asMutableState(),
+                        icon = MiuixIcons.Create,
                     )
                 }
 
@@ -266,10 +305,12 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                         entry = com.hippo.ehviewer.R.array.night_mode_entries,
                         entryValueRes = com.hippo.ehviewer.R.array.night_mode_values,
                         state = Settings.theme.asMutableState(),
+                        icon = MiuixIcons.Theme,
                     )
                     SwitchPreference(
                         title = stringResource(id = R.string.black_dark_theme),
                         state = Settings.blackDarkTheme.asMutableState(),
+                        icon = MiuixIcons.MoreCircle,
                     )
                 }
 
@@ -280,6 +321,7 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                         title = stringResource(id = R.string.settings_eh_show_gallery_comments),
                         summary = stringResource(id = R.string.settings_eh_show_gallery_comments_summary),
                         state = showComments,
+                        icon = MiuixIcons.Messages,
                     )
                     AnimatedVisibility(visible = showComments.value) {
                         IntSliderPreference(
@@ -288,6 +330,7 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                             title = stringResource(id = R.string.settings_eh_show_gallery_comment_threshold),
                             summary = stringResource(id = R.string.settings_eh_show_gallery_comment_threshold_summary),
                             state = Settings.commentThreshold.asMutableState(),
+                            icon = MiuixIcons.Tune,
                         )
                     }
                     if (hasSignedIn) {
@@ -295,15 +338,17 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                             title = stringResource(id = R.string.settings_eh_show_jpn_title),
                             summary = stringResource(id = R.string.settings_eh_show_jpn_title_summary),
                             state = Settings.showJpnTitle.asMutableState(),
+                            icon = MiuixIcons.Translate,
                         )
                         val reqNews = Settings.requestNews.asMutableState()
                         SwitchPreference(
                             title = stringResource(id = R.string.settings_eh_request_news),
                             state = reqNews,
+                            icon = MiuixIcons.Promotions,
                         )
                         AnimatedVisibility(visible = reqNews.value) {
                             val pickerTitle = stringResource(id = R.string.settings_eh_request_news_timepicker)
-                            Preference(title = pickerTitle) {
+                            Preference(title = pickerTitle, icon = MiuixIcons.Timer) {
                                 launch {
                                     val time = LocalTime.fromSecondOfDay(Settings.requestNewsTime)
                                     val (hour, minute) = awaitSelectTime(pickerTitle, time.hour, time.minute)
@@ -314,6 +359,7 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                         SwitchPreference(
                             title = stringResource(id = R.string.settings_eh_hide_hv_events),
                             state = Settings.hideHvEvents.asMutableState(),
+                            icon = MiuixIcons.Hide,
                         )
                     }
                 }
@@ -325,19 +371,23 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                             title = stringResource(id = R.string.settings_eh_show_tag_translations),
                             summary = stringResource(id = R.string.settings_eh_show_tag_translations_summary),
                             state = Settings.showTagTranslations.asMutableState(),
+                            icon = MiuixIcons.Translate,
                         )
                         UrlPreference(
                             title = stringResource(id = R.string.settings_eh_tag_translations_source),
                             url = stringResource(id = R.string.settings_eh_tag_translations_source_url),
+                            icon = MiuixIcons.Link,
                         )
                     }
                     Preference(
                         title = stringResource(id = R.string.settings_eh_filter),
                         summary = stringResource(id = R.string.settings_eh_filter_summary),
+                        icon = MiuixIcons.Filter,
                     ) { navigate(FilterScreenDestination) }
                     SwitchPreference(
                         title = stringResource(id = R.string.settings_eh_metered_network_warning),
                         state = Settings.meteredNetworkWarning.asMutableState(),
+                        icon = MiuixIcons.MoreCircle,
                     )
                 }
             }

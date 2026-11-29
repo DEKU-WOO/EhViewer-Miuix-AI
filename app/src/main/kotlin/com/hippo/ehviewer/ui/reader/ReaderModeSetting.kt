@@ -22,6 +22,17 @@ import eu.kanade.tachiyomi.ui.reader.setting.OrientationType
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingModeType
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.HorizontalSplit
+import top.yukonga.miuix.kmp.icon.extended.Image
+import top.yukonga.miuix.kmp.icon.extended.MoveFile
+import top.yukonga.miuix.kmp.icon.extended.Photos
+import top.yukonga.miuix.kmp.icon.extended.RotateLeft
+import top.yukonga.miuix.kmp.icon.extended.ScreenCapture
+import top.yukonga.miuix.kmp.icon.extended.Trim
+import top.yukonga.miuix.kmp.icon.extended.Tune
+import top.yukonga.miuix.kmp.icon.extended.VerticalSplit
+import top.yukonga.miuix.kmp.icon.extended.ZoomOut
 
 @Composable
 fun ReaderModeSetting(isWebtoon: Boolean) = Column(
@@ -39,12 +50,14 @@ fun ReaderModeSetting(isWebtoon: Boolean) = Column(
                 entries = stringArrayResource(id = com.hippo.ehviewer.R.array.viewers_selector),
                 values = ReadingModeType.entries.map { it.prefValue },
                 field = Settings.readingMode.asMutableState(),
+                icon = MiuixIcons.HorizontalSplit,
             )
             SpinnerChoice(
                 title = stringResource(id = R.string.rotation_type),
                 entries = stringArrayResource(id = com.hippo.ehviewer.R.array.rotation_type),
                 values = OrientationType.entries.map { it.prefValue },
                 field = Settings.orientationMode.asMutableState(),
+                icon = MiuixIcons.RotateLeft,
             )
         }
     }
@@ -79,6 +92,7 @@ private fun PagerSetting() = Column {
         entries = stringArrayResource(id = com.hippo.ehviewer.R.array.pager_nav),
         values = listOf(0, 1, 2, 3, 4, 5),
         field = pagerNav,
+        icon = MiuixIcons.Tune,
     )
     AnimatedVisibility(visible = pagerNav.value != 5) {
         Column {
@@ -87,10 +101,12 @@ private fun PagerSetting() = Column {
                 entries = stringArrayResource(id = com.hippo.ehviewer.R.array.invert_tapping_mode),
                 values = listOf(0, 1, 2, 3),
                 field = Settings.readerPagerNavInverted.asMutableState(),
+                icon = MiuixIcons.MoveFile,
             )
             SwitchChoice(
                 title = stringResource(id = R.string.pref_navigate_pan),
                 field = Settings.navigateToPan.asMutableState(),
+                icon = MiuixIcons.Photos,
             )
         }
     }
@@ -100,11 +116,13 @@ private fun PagerSetting() = Column {
         entries = stringArrayResource(id = com.hippo.ehviewer.R.array.image_scale_type),
         values = listOf(1, 2, 3, 4, 5, 6),
         field = scaleType,
+        icon = MiuixIcons.Image,
     )
     AnimatedVisibility(visible = scaleType.value == 1) {
         SwitchChoice(
             title = stringResource(id = R.string.pref_landscape_zoom),
             field = Settings.landscapeZoom.asMutableState(),
+            icon = MiuixIcons.ZoomOut,
         )
     }
     SpinnerChoice(
@@ -112,10 +130,12 @@ private fun PagerSetting() = Column {
         entries = stringArrayResource(id = com.hippo.ehviewer.R.array.zoom_start),
         values = listOf(1, 2, 3, 4),
         field = Settings.zoomStart.asMutableState(),
+        icon = MiuixIcons.ScreenCapture,
     )
     SwitchChoice(
         title = stringResource(id = R.string.pref_crop_borders),
         field = Settings.cropBorder.asMutableState(),
+        icon = MiuixIcons.Trim,
     )
 }
 
@@ -127,6 +147,7 @@ private fun WebtoonSetting() = Column {
         entries = stringArrayResource(id = com.hippo.ehviewer.R.array.webtoon_nav),
         values = listOf(0, 1, 2, 3, 4, 5),
         field = webtoonNav,
+        icon = MiuixIcons.Tune,
     )
     AnimatedVisibility(visible = webtoonNav.value != 5) {
         SpinnerChoice(
@@ -134,6 +155,7 @@ private fun WebtoonSetting() = Column {
             entries = stringArrayResource(id = com.hippo.ehviewer.R.array.invert_tapping_mode),
             values = listOf(0, 1, 2, 3),
             field = Settings.readerWebtoonNavInverted.asMutableState(),
+            icon = MiuixIcons.MoveFile,
         )
     }
     SpinnerChoice(
@@ -141,9 +163,11 @@ private fun WebtoonSetting() = Column {
         entries = stringArrayResource(id = com.hippo.ehviewer.R.array.webtoon_side_padding),
         values = integerArrayResource(id = com.hippo.ehviewer.R.array.webtoon_side_padding_values).toList(),
         field = Settings.webtoonSidePadding.asMutableState(),
+        icon = MiuixIcons.VerticalSplit,
     )
     SwitchChoice(
         title = stringResource(id = R.string.pref_crop_borders),
         field = Settings.cropBorder.asMutableState(),
+        icon = MiuixIcons.Trim,
     )
 }

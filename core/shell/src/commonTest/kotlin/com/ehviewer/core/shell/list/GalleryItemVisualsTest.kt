@@ -22,16 +22,16 @@ class GalleryItemVisualsTest {
 
     @Test
     fun `静态分类底色与移动端 EhUtils 同值`() {
-        assertEquals(0xfff44336.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_DOUJINSHI).toArgb())
-        assertEquals(0xffff9800.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_MANGA).toArgb())
-        assertEquals(0xfffbc02d.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_ARTIST_CG).toArgb())
-        assertEquals(0xff4caf50.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_GAME_CG).toArgb())
-        assertEquals(0xff8bc34a.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_WESTERN).toArgb())
-        assertEquals(0xff2196f3.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_NON_H).toArgb())
-        assertEquals(0xff3f51b5.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_IMAGE_SET).toArgb())
-        assertEquals(0xff9c27b0.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_COSPLAY).toArgb())
-        assertEquals(0xff9575cd.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_ASIAN_PORN).toArgb())
-        assertEquals(0xfff06292.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_MISC).toArgb())
+        assertEquals(0xffd94e5a.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_DOUJINSHI).toArgb())
+        assertEquals(0xffdf7b34.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_MANGA).toArgb())
+        assertEquals(0xffcba024.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_NON_H).toArgb())
+        assertEquals(0xffd44a7e.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_ARTIST_CG).toArgb())
+        assertEquals(0xff2899a8.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_GAME_CG).toArgb())
+        assertEquals(0xff349e66.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_IMAGE_SET).toArgb())
+        assertEquals(0xffb54da8.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_WESTERN).toArgb())
+        assertEquals(0xff6d5fd8.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_COSPLAY).toArgb())
+        assertEquals(0xff3b80dc.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_ASIAN_PORN).toArgb())
+        assertEquals(0xff726890.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_MISC).toArgb())
         assertEquals(0xff000000.toInt(), GalleryItemVisuals.staticCategoryColor(CATEGORY_UNKNOWN).toArgb())
     }
 

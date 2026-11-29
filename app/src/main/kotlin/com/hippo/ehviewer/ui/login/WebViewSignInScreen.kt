@@ -38,6 +38,7 @@ import com.ehviewer.core.network.EhCookieStore
 import com.ehviewer.core.ui.component.LiquidGlassCircleButtonIconSize
 import com.ehviewer.core.ui.component.LiquidGlassCircleButtonSize
 import com.ehviewer.core.ui.component.LiquidGlassNavHighlight
+import com.ehviewer.core.ui.component.LiquidGlassOverlayHighlightDark
 import com.ehviewer.core.ui.theme.DreamyPurplePalette
 import com.google.accompanist.web.WebView
 import com.google.accompanist.web.rememberWebViewState
@@ -144,12 +145,17 @@ fun AnimatedVisibilityScope.WebViewSignInScreen(navigator: DestinationsNavigator
         }
     }
 
-    // 登录页极简：不做顶栏，仅全屏网页内容 + 全局统一规格的液态毛玻璃圆形返回按钮
+    // 登录页极简：不做顶栏，仅全屏网页内容 + 全局统一规格的液态毛玻璃圆形返回按钮（深色同步采用 #251A38 暮紫玻璃底韵）
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val glassFill = if (isDark) {
         DreamyPurplePalette.DarkGlassBase.copy(alpha = 0.52f)
     } else {
         Color.White.copy(alpha = 0.62f)
+    }
+    val glassHighlight = if (isDark) {
+        LiquidGlassOverlayHighlightDark
+    } else {
+        LiquidGlassNavHighlight
     }
     val density = LocalDensity.current
     val blurRadiusPx = with(density) { GLASS_BLUR_RADIUS.toPx() }
@@ -194,7 +200,7 @@ fun AnimatedVisibilityScope.WebViewSignInScreen(navigator: DestinationsNavigator
                     buttonCenter = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f)
                 }
                 .background(glassFill, CircleShape)
-                .edgeStroke(shape = CircleShape, stroke = LiquidGlassNavHighlight)
+                .edgeStroke(shape = CircleShape, stroke = glassHighlight)
                 .clickable(role = Role.Button) { navigator.popBackStack() },
             contentAlignment = Alignment.Center,
         ) {
