@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -29,8 +28,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ehviewer.core.ui.theme.activeAccentColor
@@ -38,51 +35,16 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.glass.GlassMotion
-import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
+import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
+import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.glass.GlassPopupVisuals
 import top.yukonga.miuix.kmp.glass.GlassSecondaryPopup
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.icon.basic.Check
-import top.yukonga.miuix.kmp.overlay.CascadingPopupDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.MiuixIndication
-
-sealed interface DropdownEntry
-
-@Suppress("FunctionName")
-fun DropdownEntry(items: List<DropdownItem>): List<DropdownItem> = items
-
-@Composable
-fun GlassIconDropdownMenu(
-    show: Boolean,
-    onDismissRequest: () -> Unit,
-    anchor: Any? = null,
-    anchorContent: (@Composable () -> Unit)? = null,
-    entries: List<List<DropdownItem>>,
-    backdrop: Backdrop?,
-    modifier: Modifier = Modifier,
-    visuals: GlassPopupVisuals = liquidGlassPopupVisuals(),
-    offset: DpOffset = DpOffset.Zero,
-    maxHeight: Dp? = null,
-    insideMargin: PaddingValues = PaddingValues(vertical = 4.dp),
-) {
-    val flatItems = remember(entries) { entries.flatten() }
-    Box(modifier = modifier) {
-        GlassIconDropdownMenu(
-            expanded = show,
-            onDismissRequest = onDismissRequest,
-            items = flatItems,
-            backdrop = backdrop,
-            visuals = visuals,
-            offset = offset,
-            maxHeight = maxHeight,
-            insideMargin = insideMargin,
-        )
-    }
-}
 
 data class DropdownItem(
     val text: String,
@@ -91,43 +53,52 @@ data class DropdownItem(
     val onClick: () -> Unit = {},
     val icon: ImageVector? = null,
     val summary: String? = null,
-    val children: List<DropdownEntry>? = null,
-) : DropdownEntry
+    val children: List<DropdownItem>? = null,
+)
+
+data class DropdownEntry(
+    val items: List<DropdownItem>,
+)
 
 @Composable
 fun BoxScope.GlassIconDropdownMenu(
-    expanded: Boolean,
+    show: Boolean,
     onDismissRequest: () -> Unit,
-    items: List<DropdownItem>,
+    anchor: GlassPopupAnchor,
+    anchorContent: @Composable () -> Unit,
+    entries: List<DropdownEntry>,
     backdrop: Backdrop?,
     modifier: Modifier = Modifier,
+    sizing: GlassPopupSizing = GlassPopupSizing(),
+    horizontalAlignment: Alignment.Horizontal = Alignment.End,
     visuals: GlassPopupVisuals = liquidGlassPopupVisuals(),
-    offset: DpOffset = DpOffset.Zero,
-    maxHeight: Dp? = null,
-    insideMargin: PaddingValues = PaddingValues(vertical = 4.dp),
 ) {
-    var activeSubmenuIndex by remember(expanded) { mutableStateOf<Int?>(null) }
-    var primaryPanelBounds by remember(expanded) { mutableStateOf<Rect?>(null) }
-    val rowBounds = remember(expanded) { mutableStateMapOf<Int, Rect>() }
+    var activeSubmenuIndex by remember(show) { mutableStateOf<Int?>(null) }
+    var primaryPanelBounds by remember(show) { mutableStateOf<Rect?>(null) }
+    val rowBounds = remember(show) { mutableStateMapOf<Int, Rect>() }
+    val flatItems = remember(entries) { entries.flatMap { it.items } }
+    val subIdx = activeSubmenuIndex
+    val subItems = subIdx?.let { flatItems.getOrNull(it)?.children }
+    val submenuShown = show && !subItems.isNullOrEmpty()
 
     GlassTransformPopup(
-        show = expanded,
+        show = show,
         onDismissRequest = {
             activeSubmenuIndex = null
             onDismissRequest()
         },
+        anchor = anchor,
         backdrop = backdrop,
+        anchorContent = anchorContent,
         modifier = modifier.onGloballyPositioned { primaryPanelBounds = it.boundsInWindow() },
+        stacked = submenuShown,
+        sizing = sizing,
+        horizontalAlignment = horizontalAlignment,
         visuals = visuals,
-        cornerRadius = GlassPopupDefaults.CornerRadius,
-        offset = offset,
-        maxHeight = maxHeight,
-        insideMargin = insideMargin,
-        transformOrigin = GlassMotion.transformBounds,
     ) {
-        val hasAnyIcon = items.any { it.icon != null }
+        val hasAnyIcon = flatItems.any { it.icon != null }
         Column(modifier = Modifier.width(IntrinsicSize.Max)) {
-            items.forEachIndexed { index, item ->
+            flatItems.forEachIndexed { index, item ->
                 val hasChildren = !item.children.isNullOrEmpty()
                 DropdownMenuItemRow(
                     item = item,
@@ -148,22 +119,16 @@ fun BoxScope.GlassIconDropdownMenu(
         }
     }
 
-    val subIdx = activeSubmenuIndex
-    val subEntries = subIdx?.let { items.getOrNull(it)?.children }
     val parentBounds = subIdx?.let { rowBounds[it] } ?: primaryPanelBounds
-    if (expanded && subEntries != null && parentBounds != null) {
-        val subItems = subEntries.filterIsInstance<DropdownItem>()
+    if (submenuShown && subItems != null && parentBounds != null) {
         val hasAnySubIcon = subItems.any { it.icon != null }
         GlassSecondaryPopup(
             show = true,
-            parentBounds = parentBounds,
+            anchorBounds = parentBounds,
             onDismissRequest = { activeSubmenuIndex = null },
             backdrop = backdrop,
+            sizing = sizing,
             visuals = visuals,
-            cornerRadius = GlassPopupDefaults.CornerRadius,
-            maxHeight = maxHeight,
-            insideMargin = insideMargin,
-            preferRight = CascadingPopupDefaults.PreferRight,
         ) {
             Column(modifier = Modifier.width(IntrinsicSize.Max)) {
                 subItems.forEachIndexed { subIndex, subItem ->
