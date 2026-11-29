@@ -38,7 +38,6 @@ import com.ehviewer.core.i18n.R
 import com.ehviewer.core.network.EhCookieStore
 import com.ehviewer.core.ui.component.BlurredBar
 import com.ehviewer.core.ui.component.blurBackdropSource
-import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.util.AdaptiveBreakpoints
 import com.ehviewer.core.ui.util.readableWidth
@@ -74,7 +73,6 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Album
 import top.yukonga.miuix.kmp.icon.extended.All
@@ -96,6 +94,7 @@ import top.yukonga.miuix.kmp.icon.extended.Photos
 import top.yukonga.miuix.kmp.icon.extended.Promotions
 import top.yukonga.miuix.kmp.icon.extended.Settings as SettingsIcon
 import top.yukonga.miuix.kmp.icon.extended.Show
+import top.yukonga.miuix.kmp.icon.extended.Sort
 import top.yukonga.miuix.kmp.icon.extended.Theme
 import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.icon.extended.Translate
@@ -187,6 +186,7 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                             entryValueRes = com.hippo.ehviewer.R.array.gallery_site_entry_values,
                             state = gallerySite,
                             icon = MiuixIcons.WorldClock,
+                            itemIcons = listOf(MiuixIcons.WorldClock, MiuixIcons.Contacts),
                         )
                         Preference(
                             title = stringResource(id = R.string.settings_u_config),
@@ -241,6 +241,7 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                         entryValueRes = com.hippo.ehviewer.R.array.launch_page_entry_values,
                         state = Settings.launchPage.asMutableState(),
                         icon = MiuixIcons.Home,
+                        itemIcons = listOf(MiuixIcons.Home, MiuixIcons.Contacts, MiuixIcons.Promotions, MiuixIcons.Sort),
                     )
                     val listMode = Settings.listMode.asMutableState()
                     SimpleMenuPreferenceInt(
@@ -249,6 +250,7 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                         entryValueRes = com.hippo.ehviewer.R.array.list_mode_entry_values,
                         state = listMode,
                         icon = MiuixIcons.ListView,
+                        itemIcons = listOf(MiuixIcons.ListView, MiuixIcons.GridView),
                     )
                     AnimatedVisibility(visible = listMode.value == 0) {
                         Column {
@@ -267,6 +269,7 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                                 entryValueRes = com.hippo.ehviewer.R.array.detail_size_entry_values,
                                 state = Settings.detailSize.asMutableState(),
                                 icon = MiuixIcons.Notes,
+                                itemIcons = listOf(MiuixIcons.Notes, MiuixIcons.Album),
                             )
                         }
                     }
@@ -291,6 +294,7 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                         entryValueRes = com.hippo.ehviewer.R.array.gallery_detail_layout_entry_values,
                         state = Settings.galleryDetailLayout.asMutableState(),
                         icon = MiuixIcons.All,
+                        itemIcons = listOf(MiuixIcons.All, MiuixIcons.ListView, MiuixIcons.GridView),
                     )
                     SwitchPreference(
                         title = stringResource(id = R.string.settings_eh_show_gallery_pages),
@@ -325,14 +329,13 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                     Box(
                         modifier = Modifier.onGloballyPositioned { themeRowBounds = it.boundsInRoot() },
                     ) {
-                        GlassDropdownPreference(
+                        SimpleMenuPreference(
                             title = stringResource(id = R.string.dark_theme),
                             items = themeEntries.toList(),
                             selectedIndex = selectedThemeIndex,
-                            showValue = true,
-                            startAction = preferenceStartAction(MiuixIcons.Theme),
+                            icon = MiuixIcons.Theme,
+                            itemIcons = listOf(MiuixIcons.Theme, MiuixIcons.Show, MiuixIcons.Hide),
                             backdrop = backdrop,
-                            visuals = liquidGlassPopupVisuals(),
                             onSelectedIndexChange = { index ->
                                 if (index in themeValues.indices) {
                                     val targetMode = themeValues[index]

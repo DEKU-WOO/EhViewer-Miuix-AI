@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.ui.component.BlurredBar
 import com.ehviewer.core.ui.component.blurBackdropSource
-import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.theme.activeAccentColor
 import com.ehviewer.core.util.launch
@@ -96,7 +95,6 @@ import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.Show
 import com.ehviewer.core.ui.icons.EhIcons
 import com.ehviewer.core.ui.icons.outlined.Cloud
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.extended.Backup
 import top.yukonga.miuix.kmp.icon.extended.ConvertFile
 import top.yukonga.miuix.kmp.icon.extended.Favorites
@@ -552,11 +550,11 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
                         val syncModeItems = remember {
                             listOf("双向增量同步", "仅上传本地新增", "仅从远端拉取")
                         }
-                        GlassDropdownPreference(
+                        SimpleMenuPreference(
                             title = "同步模式",
-                            startAction = preferenceStartAction(MiuixIcons.Tune),
+                            icon = MiuixIcons.Tune,
+                            itemIcons = listOf(MiuixIcons.ConvertFile, MiuixIcons.UploadCloud, MiuixIcons.FileDownloads),
                             backdrop = backdrop,
-                            visuals = liquidGlassPopupVisuals(),
                             summary = when (webdavSyncMode.value) {
                                 WebDavGallerySync.MODE_UPLOAD_ONLY -> "只上传本地新增画廊，不从云端拉取"
                                 WebDavGallerySync.MODE_DOWNLOAD_ONLY -> "只拉取云端新增画廊，不上传本地文件"
@@ -564,7 +562,6 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
                             },
                             items = syncModeItems,
                             selectedIndex = webdavSyncMode.value.coerceIn(0, syncModeItems.lastIndex),
-                            showValue = true,
                             onSelectedIndexChange = { webdavSyncMode.value = it },
                         )
                         val idleSummary = if (Settings.webdavLastSyncAt > 0) {
@@ -586,7 +583,11 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
                         BasicComponent(
                             title = syncTitle,
                             summary = syncSummary,
-                            startAction = preferenceStartAction(MiuixIcons.ConvertFile),
+                            startAction = preferenceStartAction(
+                                icon = MiuixIcons.ConvertFile,
+                                title = syncTitle,
+                                summary = syncSummary,
+                            ),
                             onClick = {
                                 if (webdavSyncState.isSyncing) return@BasicComponent
                                 if (isMeteredNetwork(context)) {

@@ -74,6 +74,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.All
+import top.yukonga.miuix.kmp.icon.extended.GridView
 import top.yukonga.miuix.kmp.icon.extended.Sidebar
 import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.icon.extended.Favorites
@@ -201,6 +203,7 @@ fun AnimatedVisibilityScope.BottomNavItemsScreen(navigator: DestinationsNavigato
                     entry = com.hippo.ehviewer.R.array.nav_bar_style_entries,
                     entryValueRes = com.hippo.ehviewer.R.array.nav_bar_style_entry_values,
                     state = Settings.navBarStyle.asMutableState(),
+                    itemIcons = listOf(MiuixIcons.All, MiuixIcons.Sidebar, MiuixIcons.GridView),
                 )
             }
         }

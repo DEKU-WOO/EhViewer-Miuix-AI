@@ -3,24 +3,18 @@ package com.hippo.ehviewer.ui.reader
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 import com.ehviewer.core.ui.component.LocalBackdrop
 import com.ehviewer.core.ui.component.Slider
 import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
@@ -50,23 +44,8 @@ fun readerGlassCardColors(): CardColors {
 
 @Composable
 private fun ReaderSettingIconSlot(icon: ImageVector) {
-    // 向上越过 startAction 的紧贴包装节点，以整行高度和标题首行中心计算偏移；
-    // 单行项 offsetY == 0 保持居中，多行项精准对齐标题第一行。
-    var offsetY by remember { mutableIntStateOf(0) }
-    val density = LocalDensity.current
-    val firstLineCenterPx = with(density) { 24.dp.toPx() }
     Box(
-        modifier = Modifier
-            .onGloballyPositioned { coordinates ->
-                var rowCoords = coordinates.parentLayoutCoordinates
-                while (rowCoords != null && rowCoords.size.height <= coordinates.size.height + 4) {
-                    rowCoords = rowCoords.parentLayoutCoordinates
-                }
-                val rowHeightPx = rowCoords?.size?.height ?: return@onGloballyPositioned
-                offsetY = (firstLineCenterPx - rowHeightPx / 2f).roundToInt().coerceAtMost(0)
-            }
-            .offset { IntOffset(0, offsetY) }
-            .size(24.dp),
+        modifier = Modifier.size(24.dp),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

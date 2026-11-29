@@ -179,7 +179,11 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                     ArrowPreference(
                         title = stringResource(id = R.string.settings_download_download_location),
                         summary = downloadLocationState.toUri().displayPath,
-                        startAction = preferenceStartAction(MiuixIcons.Folder),
+                        startAction = preferenceStartAction(
+                            icon = MiuixIcons.Folder,
+                            title = stringResource(id = R.string.settings_download_download_location),
+                            summary = downloadLocationState.toUri().displayPath,
+                        ),
                         onClick = {
                             launchIO {
                                 val defaultDownloadDir = AppConfig.defaultDownloadDir
@@ -251,6 +255,7 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                         entryValueRes = com.hippo.ehviewer.R.array.multi_thread_download_entry_values,
                         state = multiThreadDownload,
                         icon = MiuixIcons.Tasks,
+                        itemIcons = List(4) { MiuixIcons.Tasks },
                     )
                     val downloadDelay = Settings.downloadDelay.asMutableState()
                     SimpleMenuPreferenceInt(
@@ -260,6 +265,7 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                         entryValueRes = com.hippo.ehviewer.R.array.download_delay_entry_values,
                         state = downloadDelay,
                         icon = MiuixIcons.Timer,
+                        itemIcons = List(10) { MiuixIcons.Timer },
                     )
                     IntSliderPreference(
                         maxValue = 10,
@@ -277,6 +283,7 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                         entryValueRes = com.hippo.ehviewer.R.array.preload_image_entry_values,
                         state = preloadImage,
                         icon = MiuixIcons.FileDownloads,
+                        itemIcons = List(6) { MiuixIcons.FileDownloads },
                     )
                 }
 

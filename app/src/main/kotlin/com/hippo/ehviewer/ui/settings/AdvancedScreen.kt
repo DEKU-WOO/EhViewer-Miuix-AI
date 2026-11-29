@@ -40,7 +40,6 @@ import com.ehviewer.core.files.toOkioPath
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.ui.component.BlurredBar
 import com.ehviewer.core.ui.component.blurBackdropSource
-import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.util.readableWidth
 import com.ehviewer.core.util.isAtLeastO
@@ -85,7 +84,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.All
 import top.yukonga.miuix.kmp.icon.extended.Backup
@@ -175,14 +173,13 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                     val languageKeys = remember(languages) { languages.keys.toList() }
                     val languageValues = remember(languages) { languages.values.toList() }
                     val selectedLangIndex = languageKeys.indexOf(currentLanguage).coerceAtLeast(0)
-                    GlassDropdownPreference(
+                    SimpleMenuPreference(
                         title = stringResource(id = R.string.settings_advanced_app_language_title),
                         backdrop = backdrop,
-                        visuals = liquidGlassPopupVisuals(),
                         items = languageValues,
                         selectedIndex = selectedLangIndex,
-                        showValue = true,
-                        startAction = preferenceStartAction(MiuixIcons.Translate),
+                        icon = MiuixIcons.Translate,
+                        itemIcons = List(languageValues.size) { MiuixIcons.Translate },
                         onSelectedIndexChange = { index ->
                             if (index in languageKeys.indices) {
                                 val key = languageKeys[index]
@@ -209,6 +206,7 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                         entryValueRes = com.hippo.ehviewer.R.array.read_cache_size_entry_values,
                         state = Settings.readCacheSize.asMutableState(),
                         icon = MiuixIcons.All,
+                        itemIcons = List(5) { MiuixIcons.All },
                     )
                 }
 

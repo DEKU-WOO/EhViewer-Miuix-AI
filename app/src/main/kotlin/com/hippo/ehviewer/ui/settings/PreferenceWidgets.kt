@@ -27,7 +27,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -36,18 +35,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.integerArrayResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
+import com.ehviewer.core.ui.component.DropdownEntry
+import com.ehviewer.core.ui.component.DropdownItem
+import com.ehviewer.core.ui.component.GlassIconDropdownMenu
 import com.ehviewer.core.ui.component.LocalBackdrop
 import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
 import com.ehviewer.core.ui.theme.activeAccentColor
@@ -68,7 +66,13 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.basic.ArrowUpDown
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -117,23 +121,21 @@ private fun PreferenceStartIconSlot(
     icon: ImageVector,
     iconSize: Dp,
     enabled: Boolean = true,
+    title: String? = null,
+    summary: String? = null,
 ) {
-    // 向上越过 startAction 的紧贴包装节点，以整行高度和标题首行中心计算偏移；
-    // 单行条目 offsetY == 0 保持居中，多行条目精准对齐标题第一行。
-    var offsetY by remember { mutableIntStateOf(0) }
-    val density = LocalDensity.current
-    val firstLineCenterPx = with(density) { 27.dp.toPx() }
+    val titleExtraLines = if (!title.isNullOrEmpty() && title.length > 18) 1 else 0
+    val summaryLines = if (summary.isNullOrEmpty()) 0 else summary.lines().sumOf { line -> ((line.length.coerceAtLeast(1) - 1) / 22 + 1) }.coerceIn(1, 3)
+    val extraLines = titleExtraLines + summaryLines
+    val offsetY = when (extraLines) {
+        0 -> 0.dp
+        1 -> (-11).dp
+        2 -> (-17).dp
+        else -> (-23).dp
+    }
     Box(
         modifier = Modifier
-            .onGloballyPositioned { coordinates ->
-                var rowCoords = coordinates.parentLayoutCoordinates
-                while (rowCoords != null && rowCoords.size.height <= coordinates.size.height + 4) {
-                    rowCoords = rowCoords.parentLayoutCoordinates
-                }
-                val rowHeightPx = rowCoords?.size?.height ?: return@onGloballyPositioned
-                offsetY = (firstLineCenterPx - rowHeightPx / 2f).roundToInt().coerceAtMost(0)
-            }
-            .offset { IntOffset(0, offsetY) }
+            .offset(y = offsetY)
             .size(24.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -153,10 +155,11 @@ fun PreferenceHeader(
     childRoute: DirectionDestinationSpec,
     navigator: DestinationsNavigator,
 ) {
+    val titleText = stringResource(title)
     ArrowPreference(
-        title = stringResource(title),
+        title = titleText,
         startAction = {
-            PreferenceStartIconSlot(icon = icon, iconSize = 24.dp)
+            PreferenceStartIconSlot(icon = icon, iconSize = 24.dp, title = titleText)
         },
         onClick = { navigator.navigate(childRoute) },
     )
@@ -165,9 +168,11 @@ fun PreferenceHeader(
 internal fun preferenceStartAction(
     icon: ImageVector?,
     enabled: Boolean = true,
+    title: String? = null,
+    summary: String? = null,
 ): (@Composable () -> Unit)? = icon?.let { vector ->
     {
-        PreferenceStartIconSlot(icon = vector, iconSize = 22.dp, enabled = enabled)
+        PreferenceStartIconSlot(icon = vector, iconSize = 22.dp, enabled = enabled, title = title, summary = summary)
     }
 }
 
@@ -181,7 +186,7 @@ fun Preference(
     BasicComponent(
         title = title,
         summary = summary,
-        startAction = preferenceStartAction(icon),
+        startAction = preferenceStartAction(icon = icon, title = title, summary = summary),
         onClick = onClick,
     )
 }
@@ -200,7 +205,7 @@ fun SwitchPreference(
         title = title,
         summary = summary,
         enabled = enabled,
-        startAction = preferenceStartAction(icon, enabled),
+        startAction = preferenceStartAction(icon = icon, enabled = enabled, title = title, summary = summary),
     )
 }
 
@@ -242,7 +247,7 @@ fun UrlPreference(
     ArrowPreference(
         title = title,
         summary = url,
-        startAction = preferenceStartAction(icon),
+        startAction = preferenceStartAction(icon = icon, title = title, summary = url),
         onClick = { openBrowser(url) },
     )
 }
@@ -257,9 +262,88 @@ fun HtmlPreference(
     BasicComponent(
         title = title,
         summary = summary?.text,
-        startAction = preferenceStartAction(icon),
+        startAction = preferenceStartAction(icon = icon, title = title, summary = summary?.text),
         onClick = onClick,
     )
+}
+
+@Composable
+fun SimpleMenuPreference(
+    title: String,
+    items: List<String>,
+    selectedIndex: Int,
+    onSelectedIndexChange: (Int) -> Unit,
+    summary: String? = null,
+    icon: ImageVector? = null,
+    itemIcons: List<ImageVector>? = null,
+    backdrop: Backdrop? = LocalBackdrop.current,
+) {
+    if (itemIcons == null) {
+        GlassDropdownPreference(
+            title = title,
+            summary = summary,
+            items = items,
+            selectedIndex = selectedIndex,
+            backdrop = backdrop,
+            visuals = liquidGlassPopupVisuals(),
+            showValue = true,
+            startAction = preferenceStartAction(icon = icon, title = title, summary = summary),
+            onSelectedIndexChange = onSelectedIndexChange,
+        )
+        return
+    }
+
+    val menuAnchor = rememberGlassPopupAnchor()
+    var menuShow by remember { mutableStateOf(false) }
+    val selectedText = items.getOrElse(selectedIndex) { "" }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        BasicComponent(
+            modifier = Modifier.glassPopupAnchor(menuAnchor, cornerRadius = 16.dp),
+            title = title,
+            summary = summary,
+            startAction = preferenceStartAction(icon = icon, title = title, summary = summary),
+            endActions = {
+                Text(
+                    text = selectedText,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                )
+                Icon(
+                    imageVector = MiuixIcons.Basic.ArrowUpDown,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.size(20.dp),
+                )
+            },
+            onClick = { menuShow = true },
+        )
+        GlassIconDropdownMenu(
+            show = menuShow,
+            onDismissRequest = { menuShow = false },
+            anchor = menuAnchor,
+            anchorContent = {
+                Text(
+                    text = selectedText,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                )
+            },
+            entries = listOf(
+                DropdownEntry(
+                    items = items.mapIndexed { index, text ->
+                        DropdownItem(
+                            text = text,
+                            icon = itemIcons.getOrNull(index),
+                            selected = index == selectedIndex,
+                            onClick = { onSelectedIndexChange(index) },
+                        )
+                    },
+                ),
+            ),
+            backdrop = backdrop,
+            visuals = liquidGlassPopupVisuals(),
+        )
+    }
 }
 
 @Composable
@@ -270,21 +354,19 @@ fun SimpleMenuPreferenceInt(
     @ArrayRes entryValueRes: Int,
     state: MutableState<Int>,
     icon: ImageVector? = null,
+    itemIcons: List<ImageVector>? = null,
 ) {
     val entryArray = stringArrayResource(id = entry)
     val valuesArray = integerArrayResource(id = entryValueRes)
     check(entryArray.size == valuesArray.size)
     val selectedIndex = valuesArray.indexOf(state.value).coerceAtLeast(0)
-    GlassDropdownPreference(
+    SimpleMenuPreference(
         title = title,
         summary = summary,
         items = entryArray.toList(),
         selectedIndex = selectedIndex,
-        backdrop = LocalBackdrop.current,
-        visuals = liquidGlassPopupVisuals(),
-        // 未显式给出说明时必须展示当前选中项，否则用户看不到自己选了什么
-        showValue = true,
-        startAction = preferenceStartAction(icon),
+        icon = icon,
+        itemIcons = itemIcons,
         onSelectedIndexChange = { index ->
             if (index in valuesArray.indices) {
                 state.value = valuesArray[index]
@@ -308,7 +390,7 @@ fun WorkPreference(
     BasicComponent(
         title = title,
         summary = summary,
-        startAction = preferenceStartAction(icon),
+        startAction = preferenceStartAction(icon = icon, title = title, summary = summary),
         onClick = {
             completed = false
             coroutineScope.launch(block = work).invokeOnCompletion { completed = true }
@@ -335,7 +417,7 @@ fun <I, O> LauncherPreference(
     BasicComponent(
         title = title,
         summary = summary,
-        startAction = preferenceStartAction(icon),
+        startAction = preferenceStartAction(icon = icon, title = title, summary = summary),
         onClick = {
             coroutineScope.launch {
                 val o = suspendCoroutine { cont ->

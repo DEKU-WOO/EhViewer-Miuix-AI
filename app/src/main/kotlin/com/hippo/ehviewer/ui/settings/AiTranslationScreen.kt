@@ -40,7 +40,6 @@ import com.ehviewer.core.i18n.R
 import com.ehviewer.core.ui.component.BlurredBar
 import com.ehviewer.core.ui.component.LiquidGlassDialog
 import com.ehviewer.core.ui.component.blurBackdropSource
-import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.util.launch
 import com.ehviewer.core.util.withIOContext
@@ -72,8 +71,9 @@ import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.icon.extended.Create
 import top.yukonga.miuix.kmp.icon.extended.MindMap
+import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Settings as SettingsIcon
 import top.yukonga.miuix.kmp.icon.extended.Translate
 import top.yukonga.miuix.kmp.icon.extended.Tune
@@ -350,17 +350,16 @@ fun AnimatedVisibilityScope.AiTranslationScreen(navigator: DestinationsNavigator
                         .padding(horizontal = 12.dp, vertical = 4.dp),
                 ) {
                     val mode = Settings.aiTranslationMode.asMutableState()
-                    GlassDropdownPreference(
+                    SimpleMenuPreference(
                         title = stringResource(id = R.string.settings_ai_translation_mode),
-                        startAction = preferenceStartAction(MiuixIcons.Tune),
+                        icon = MiuixIcons.Tune,
+                        itemIcons = listOf(MiuixIcons.Refresh, MiuixIcons.Create),
                         backdrop = backdrop,
-                        visuals = liquidGlassPopupVisuals(),
                         items = listOf(
                             stringResource(id = R.string.settings_ai_translation_mode_auto),
                             stringResource(id = R.string.settings_ai_translation_mode_manual),
                         ),
                         selectedIndex = mode.value.coerceIn(0, 1),
-                        showValue = true,
                         onSelectedIndexChange = { mode.value = it },
                     )
                 }
@@ -372,14 +371,13 @@ fun AnimatedVisibilityScope.AiTranslationScreen(navigator: DestinationsNavigator
                         .padding(horizontal = 12.dp, vertical = 4.dp),
                 ) {
                     if (profiles.isNotEmpty()) {
-                        GlassDropdownPreference(
+                        SimpleMenuPreference(
                             title = stringResource(id = R.string.settings_ai_translation_profile),
-                            startAction = preferenceStartAction(MiuixIcons.SettingsIcon),
+                            icon = MiuixIcons.SettingsIcon,
+                            itemIcons = List(profiles.size) { MiuixIcons.SettingsIcon },
                             backdrop = backdrop,
-                            visuals = liquidGlassPopupVisuals(),
                             items = profiles.map { it.name },
                             selectedIndex = profiles.indexOfFirst { it.id == activeProfile?.id }.coerceAtLeast(0),
-                            showValue = true,
                             onSelectedIndexChange = { index ->
                                 profiles.getOrNull(index)?.let { AiProfileStore.setActiveProfile(it.id) }
                             },
@@ -442,14 +440,13 @@ fun AnimatedVisibilityScope.AiTranslationScreen(navigator: DestinationsNavigator
                                         AiProfileStore.updateProfile(profile.id) { it.copy(apiKey = text) }
                                     },
                                 )
-                                GlassDropdownPreference(
+                                SimpleMenuPreference(
                                     title = stringResource(R.string.settings_ai_translation_model_select),
-                                    startAction = preferenceStartAction(MiuixIcons.MindMap),
+                                    icon = MiuixIcons.MindMap,
+                                    itemIcons = List(profile.models.size) { MiuixIcons.MindMap },
                                     backdrop = backdrop,
-                                    visuals = liquidGlassPopupVisuals(),
                                     items = profile.models,
                                     selectedIndex = profile.models.indexOf(profile.selectedModel).coerceAtLeast(0),
-                                    showValue = true,
                                     onSelectedIndexChange = { index ->
                                         profile.models.getOrNull(index)?.let { model ->
                                             AiProfileStore.updateProfile(profile.id) { it.copy(selectedModel = model) }

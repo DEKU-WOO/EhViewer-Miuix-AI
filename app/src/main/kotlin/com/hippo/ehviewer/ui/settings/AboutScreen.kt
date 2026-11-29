@@ -142,7 +142,10 @@ fun AnimatedVisibilityScope.AboutScreen(navigator: DestinationsNavigator) = Scre
                     )
                     ArrowPreference(
                         title = stringResource(id = R.string.license),
-                        startAction = preferenceStartAction(MiuixIcons.File),
+                        startAction = preferenceStartAction(
+                            icon = MiuixIcons.File,
+                            title = stringResource(id = R.string.license),
+                        ),
                         onClick = { navigate(LicenseScreenDestination) },
                     )
                     Preference(
@@ -161,7 +164,11 @@ fun AnimatedVisibilityScope.AboutScreen(navigator: DestinationsNavigator) = Scre
                     ArrowPreference(
                         title = stringResource(id = R.string.settings_about_check_for_updates),
                         summary = stringResource(id = R.string.update_pref_manual_check_idle),
-                        startAction = preferenceStartAction(MiuixIcons.Update),
+                        startAction = preferenceStartAction(
+                            icon = MiuixIcons.Update,
+                            title = stringResource(id = R.string.settings_about_check_for_updates),
+                            summary = stringResource(id = R.string.update_pref_manual_check_idle),
+                        ),
                         onClick = { navigate(UpdateScreenDestination) },
                     )
                 }
