@@ -3,18 +3,25 @@ package com.hippo.ehviewer.ui.reader
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.ehviewer.core.ui.component.LocalBackdrop
 import com.ehviewer.core.ui.component.Slider
 import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
@@ -42,22 +49,33 @@ fun readerGlassCardColors(): CardColors {
     )
 }
 
-internal fun readerSettingStartAction(icon: ImageVector?): (@Composable () -> Unit)? = icon?.let { vector ->
-    {
-        Box(
-            modifier = Modifier
-                .padding(top = 12.dp)
-                .size(24.dp),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            Icon(
-                imageVector = vector,
-                contentDescription = null,
-                tint = activeAccentColor(),
-                modifier = Modifier.size(22.dp),
-            )
-        }
+@Composable
+private fun ReaderSettingIconSlot(icon: ImageVector) {
+    // 以阅读器设置卡片单行项的顶部内边距（12.dp）为基准：单行项 offsetY == 0 保持居中；
+    // 带副标题/滑块的多行项图标上移，对齐标题第一行文字的垂直中心。
+    var offsetY by remember { mutableIntStateOf(0) }
+    val targetTopPx = with(LocalDensity.current) { 12.dp.toPx() }
+    Box(
+        modifier = Modifier
+            .onGloballyPositioned { coordinates ->
+                val currentTopPx = coordinates.positionInParent().y
+                offsetY = (targetTopPx - currentTopPx).roundToInt().coerceAtMost(0)
+            }
+            .offset { IntOffset(0, offsetY) }
+            .size(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = activeAccentColor(),
+            modifier = Modifier.size(22.dp),
+        )
     }
+}
+
+internal fun readerSettingStartAction(icon: ImageVector?): (@Composable () -> Unit)? = icon?.let { vector ->
+    { ReaderSettingIconSlot(icon = vector) }
 }
 
 @Composable

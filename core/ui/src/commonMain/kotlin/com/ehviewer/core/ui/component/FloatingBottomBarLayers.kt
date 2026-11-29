@@ -123,13 +123,11 @@ internal fun BottomBarBaseLayer(
                                 vibrancy()
                                 blur(5.dp.toPx(), 5.dp.toPx())
                                 lens(
-                                    refractionHeight = 12.dp.toPx(),
+                                    refractionHeight = 7.dp.toPx(),
                                     refractionAmount = 28.dp.toPx(),
                                     depthEffect = true,
                                     chromaticAberration = 0.12f,
-                                    dualBevel = true,
-                                    centerMagnification = 1.04f,
-                                    rimShading = if (isDark) 0.075f else 0.05f,
+                                    centerMagnification = 1.03f,
                                 )
                             },
                             layerBlock = {
@@ -212,13 +210,11 @@ internal fun BottomBarActiveTabsLayer(
                             vibrancy()
                             blur(5.dp.toPx(), 5.dp.toPx())
                             lens(
-                                refractionHeight = 12.dp.toPx(),
+                                refractionHeight = 7.dp.toPx(),
                                 refractionAmount = 28.dp.toPx(),
                                 depthEffect = true,
                                 chromaticAberration = 0.12f,
-                                dualBevel = true,
-                                centerMagnification = 1.04f,
-                                rimShading = if (isDark) 0.075f else 0.05f,
+                                centerMagnification = 1.03f,
                             )
                         },
                         onDrawSurface = { drawRect(containerColor) },

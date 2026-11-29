@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,13 +36,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.integerArrayResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.ehviewer.core.ui.component.LocalBackdrop
 import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
 import com.ehviewer.core.ui.theme.activeAccentColor
@@ -106,6 +114,35 @@ internal fun SettingsSmallTitle(text: String, first: Boolean = false, modifier: 
 }
 
 @Composable
+private fun PreferenceStartIconSlot(
+    icon: ImageVector,
+    iconSize: Dp,
+    enabled: Boolean = true,
+) {
+    // 以单行条目的顶部内边距（16.dp）为基准：单行条目 offsetY == 0 保持垂直居中；
+    // 带副标题说明或滑块轨道的多行条目，图标上移对齐标题第一行文字的垂直中心。
+    var offsetY by remember { mutableIntStateOf(0) }
+    val targetTopPx = with(LocalDensity.current) { 16.dp.toPx() }
+    Box(
+        modifier = Modifier
+            .onGloballyPositioned { coordinates ->
+                val currentTopPx = coordinates.positionInParent().y
+                offsetY = (targetTopPx - currentTopPx).roundToInt().coerceAtMost(0)
+            }
+            .offset { IntOffset(0, offsetY) }
+            .size(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(iconSize),
+            tint = if (enabled) activeAccentColor() else MiuixTheme.colorScheme.disabledOnSurface,
+        )
+    }
+}
+
+@Composable
 fun PreferenceHeader(
     icon: ImageVector,
     @StringRes title: Int,
@@ -115,21 +152,7 @@ fun PreferenceHeader(
     ArrowPreference(
         title = stringResource(title),
         startAction = {
-            // 固定图标占位尺寸并水平居中，保证不同图标库里 intrinsic 尺寸不同的图标
-            // 也能让右侧标题起始横坐标与上下条目严格左对齐
-            Box(
-                modifier = Modifier
-                    .padding(top = 12.dp)
-                    .size(24.dp),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    tint = activeAccentColor(),
-                )
-            }
+            PreferenceStartIconSlot(icon = icon, iconSize = 24.dp)
         },
         onClick = { navigator.navigate(childRoute) },
     )
@@ -140,19 +163,7 @@ internal fun preferenceStartAction(
     enabled: Boolean = true,
 ): (@Composable () -> Unit)? = icon?.let { vector ->
     {
-        Box(
-            modifier = Modifier
-                .padding(top = 12.dp)
-                .size(24.dp),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            Icon(
-                imageVector = vector,
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-                tint = if (enabled) activeAccentColor() else MiuixTheme.colorScheme.disabledOnSurface,
-            )
-        }
+        PreferenceStartIconSlot(icon = vector, iconSize = 22.dp, enabled = enabled)
     }
 }
 

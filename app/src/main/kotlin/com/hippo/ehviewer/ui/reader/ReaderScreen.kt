@@ -133,9 +133,12 @@ sealed interface ReaderScreenArgs {
 @Composable
 private fun Background(
     readerBackground: ReaderBackground,
+    useDarkTheme: Boolean,
     content: @Composable () -> Unit,
 ) = Box(Modifier.fillMaxSize().background(readerBackground.color), contentAlignment = Alignment.Center) {
-    EhTheme(useDarkTheme = !readerBackground.isLight, content = content)
+    // 画布底色仍跟随 readerBackground，但控件层主题统一交由外部全局主题决定，
+    // 不再因纸张为浅色就把加载/错误态强制锁死在浅色。
+    EhTheme(useDarkTheme = useDarkTheme, content = content)
 }
 
 @Destination<RootGraph>
@@ -143,6 +146,8 @@ private fun Background(
 fun AnimatedVisibilityScope.ReaderScreen(args: ReaderScreenArgs, navigator: DestinationsNavigator) = Screen(navigator) {
     val isExiting = transition.targetState == EnterExitState.PostExit
     val readerBackground by collectReaderBackgroundAsState()
+    val appTheme by Settings.theme.collectAsState()
+    val appDarkTheme = resolveUseDarkTheme(appTheme, isSystemInDarkTheme())
     val uiController = rememberSystemUiController()
     DisposableEffect(uiController) {
         val lightStatusBar = uiController.statusBarDarkContentEnabled
@@ -177,13 +182,13 @@ fun AnimatedVisibilityScope.ReaderScreen(args: ReaderScreenArgs, navigator: Dest
             { await() }
         },
         placeholder = {
-            Background(readerBackground) {
+            Background(readerBackground, appDarkTheme) {
                 InfiniteProgressIndicator()
             }
         },
     ) { result ->
         when (result) {
-            is Either.Left -> Background(readerBackground) {
+            is Either.Left -> Background(readerBackground, appDarkTheme) {
                 Column(
                     modifier = Modifier.padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -276,7 +281,7 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isExiting: Bool
     val isWebtoon by rememberUpdatedState(ReadingModeType.isWebtoon(readingMode))
     val readerBackdrop = rememberBlurBackdrop()
     val appTheme by Settings.theme.collectAsState()
-    val appUseDarkTheme = resolveUseDarkTheme(appTheme, isSystemInDarkTheme())
+    val appDarkTheme = resolveUseDarkTheme(appTheme, isSystemInDarkTheme())
     val focusRequester = remember { FocusRequester() }
     CompositionLocalProvider(LocalBackdrop provides readerBackdrop) {
         Box(
@@ -314,12 +319,13 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isExiting: Bool
                         val blocked = page.status is PageStatus.Blocked
                         dialog { cont ->
                             fun dispose() = cont.resume(Unit)
-                            CompositionLocalProvider(LocalBackdrop provides readerBackdrop) {
-                                LiquidGlassBottomSheet(
-                                    show = true,
-                                    onDismissRequest = { dispose() },
-                                ) {
-                                    ReaderPageSheetMeta(
+                            EhTheme(useDarkTheme = appDarkTheme) {
+                                CompositionLocalProvider(LocalBackdrop provides readerBackdrop) {
+                                    LiquidGlassBottomSheet(
+                                        show = true,
+                                        onDismissRequest = { dispose() },
+                                    ) {
+                                        ReaderPageSheetMeta(
                                         retry = { pageLoader.retryPage(page.index) },
                                         retryOrigin = { pageLoader.retryPage(page.index, true) },
                                         share = { launchIO { with(pageLoader) { shareImage(page, info) } } },
@@ -347,6 +353,7 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isExiting: Bool
                                     )
                                 }
                             }
+                            }
                         }
                     }
                 }
@@ -356,7 +363,9 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isExiting: Bool
                     .fillMaxSize()
                     .blurBackdropSource(readerBackdrop),
             ) {
-                EhTheme(useDarkTheme = !readerBackground.isLight) {
+                // 漫画画布底色仍由 readerBackground.color 提供，但其内部控件层主题跟随全局，
+                // 不再因纸张为浅色而被 !readerBackground.isLight 锁死在浅色。
+                EhTheme(useDarkTheme = appDarkTheme) {
                     val insets = if (fullscreen) {
                         if (cutoutShort) {
                             // 「在刘海屏区域显示内容」要求内容铺到刘海下，所以不能用 displayCutout；
@@ -426,7 +435,7 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isExiting: Bool
                         .navigationBarsPadding(),
                 )
             }
-            EhTheme(useDarkTheme = appUseDarkTheme) {
+            EhTheme(useDarkTheme = appDarkTheme) {
                 ReaderAppBars(
                     visible = topBarVisible,
                     bottomBarVisible = bottomBarVisible,

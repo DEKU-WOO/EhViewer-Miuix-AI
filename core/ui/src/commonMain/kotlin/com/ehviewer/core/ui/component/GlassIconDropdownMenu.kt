@@ -172,6 +172,7 @@ private fun DropdownMenuItemRow(
         item.selected -> accentColor
         else -> MiuixTheme.colorScheme.onSurface
     }
+    val isMultiLine = item.summary != null
     Row(
         modifier = modifier
             .onGloballyPositioned { itemBounds = it.boundsInRoot() }
@@ -189,11 +190,13 @@ private fun DropdownMenuItemRow(
                 },
             )
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = if (isMultiLine) Alignment.Top else Alignment.CenterVertically,
     ) {
         if (reserveIconSlot) {
             Box(
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier
+                    .size(20.dp)
+                    .then(if (isMultiLine) Modifier.padding(top = 2.dp) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 item.icon?.let { iconVector ->
