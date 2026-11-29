@@ -311,6 +311,7 @@ fun SimpleMenuPreference(
     icon: ImageVector? = null,
     itemIcons: List<ImageVector>? = null,
     backdrop: Backdrop? = LocalBackdrop.current,
+    enabled: Boolean = true,
 ) {
     if (itemIcons == null) {
         GlassDropdownPreference(
@@ -321,7 +322,8 @@ fun SimpleMenuPreference(
             backdrop = backdrop,
             visuals = liquidGlassPopupVisuals(),
             showValue = true,
-            startAction = preferenceStartAction(icon = icon, title = title, summary = summary),
+            enabled = enabled,
+            startAction = preferenceStartAction(icon = icon, enabled = enabled, title = title, summary = summary),
             onSelectedIndexChange = onSelectedIndexChange,
         )
         return
@@ -332,10 +334,8 @@ fun SimpleMenuPreference(
     val selectedText = items.getOrElse(selectedIndex) { "" }
     Box(modifier = Modifier.fillMaxWidth()) {
         BasicComponent(
-            title = title,
-            titleStyle = MiuixTheme.textStyles.headline1,
-            summary = summary,
-            startAction = preferenceStartAction(icon = icon, title = title, summary = summary),
+            enabled = enabled,
+            startAction = preferenceStartAction(icon = icon, enabled = enabled, title = title, summary = summary),
             endActions = {
                 DropdownValueIndicator(
                     text = selectedText,
@@ -343,7 +343,20 @@ fun SimpleMenuPreference(
                 )
             },
             onClick = { menuShow = true },
-        )
+        ) {
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.headline1,
+                color = if (enabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSurface,
+            )
+            if (!summary.isNullOrEmpty()) {
+                Text(
+                    text = summary,
+                    style = MiuixTheme.textStyles.body2,
+                    color = if (enabled) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.disabledOnSurfaceVariant,
+                )
+            }
+        }
         GlassIconDropdownMenu(
             show = menuShow,
             onDismissRequest = { menuShow = false },
@@ -376,6 +389,7 @@ fun SimpleMenuPreferenceInt(
     state: MutableState<Int>,
     icon: ImageVector? = null,
     itemIcons: List<ImageVector>? = null,
+    enabled: Boolean = true,
 ) {
     val entryArray = stringArrayResource(id = entry)
     val valuesArray = integerArrayResource(id = entryValueRes)
@@ -388,6 +402,7 @@ fun SimpleMenuPreferenceInt(
         selectedIndex = selectedIndex,
         icon = icon,
         itemIcons = itemIcons,
+        enabled = enabled,
         onSelectedIndexChange = { index ->
             if (index in valuesArray.indices) {
                 state.value = valuesArray[index]
