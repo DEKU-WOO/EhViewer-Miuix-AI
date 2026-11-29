@@ -92,7 +92,12 @@ fun BoxScope.GlassIconDropdownMenu(
         },
         anchor = anchor,
         backdrop = backdrop,
-        anchorContent = anchorContent,
+        anchorContent = {
+            // 空锚点内容也保留非零测量尺寸，避免展开动画出现除零或 NaN 缩放。
+            Box(modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 1.dp)) {
+                anchorContent()
+            }
+        },
         modifier = modifier.onGloballyPositioned { primaryPanelBounds = it.boundsInWindow() },
         stacked = submenuShown,
         sizing = sizing,

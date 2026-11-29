@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
@@ -124,18 +126,26 @@ private fun PreferenceStartIconSlot(
     title: String? = null,
     summary: String? = null,
 ) {
-    val titleExtraLines = if (!title.isNullOrEmpty() && title.length > 18) 1 else 0
-    val summaryLines = if (summary.isNullOrEmpty()) 0 else summary.lines().sumOf { line -> ((line.length.coerceAtLeast(1) - 1) / 22 + 1) }.coerceIn(1, 3)
+    fun visualWidthUnits(text: String): Float =
+        text.sumOf { ch -> if (ch.code >= 0x2E80) 1.0 else 0.55 }.toFloat()
+
+    val titleExtraLines = if (title.isNullOrEmpty()) 0 else {
+        ((visualWidthUnits(title) - 0.1f) / 17.5f).toInt().coerceIn(0, 1)
+    }
+    val summaryLines = if (summary.isNullOrEmpty()) 0 else {
+        summary.lines().sumOf { line ->
+            if (line.isEmpty()) 1 else ((visualWidthUnits(line) - 0.1f) / 19.5f).toInt() + 1
+        }.coerceIn(1, 5)
+    }
     val extraLines = titleExtraLines + summaryLines
-    val offsetY = when (extraLines) {
+    val upwardDp = when (extraLines) {
         0 -> 0.dp
-        1 -> (-11).dp
-        2 -> (-17).dp
-        else -> (-23).dp
+        1 -> (-8.5).dp
+        else -> (-(9 * extraLines)).dp
     }
     Box(
         modifier = Modifier
-            .offset(y = offsetY)
+            .offset(y = upwardDp)
             .size(24.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -268,6 +278,30 @@ fun HtmlPreference(
 }
 
 @Composable
+private fun DropdownValueIndicator(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            maxLines = 1,
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Icon(
+            imageVector = MiuixIcons.Basic.ArrowUpDown,
+            contentDescription = null,
+            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
 fun SimpleMenuPreference(
     title: String,
     items: List<String>,
@@ -298,21 +332,14 @@ fun SimpleMenuPreference(
     val selectedText = items.getOrElse(selectedIndex) { "" }
     Box(modifier = Modifier.fillMaxWidth()) {
         BasicComponent(
-            modifier = Modifier.glassPopupAnchor(menuAnchor, cornerRadius = 16.dp),
             title = title,
+            titleStyle = MiuixTheme.textStyles.headline1,
             summary = summary,
             startAction = preferenceStartAction(icon = icon, title = title, summary = summary),
             endActions = {
-                Text(
+                DropdownValueIndicator(
                     text = selectedText,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                )
-                Icon(
-                    imageVector = MiuixIcons.Basic.ArrowUpDown,
-                    contentDescription = null,
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.glassPopupAnchor(menuAnchor, cornerRadius = 12.dp),
                 )
             },
             onClick = { menuShow = true },
@@ -321,13 +348,7 @@ fun SimpleMenuPreference(
             show = menuShow,
             onDismissRequest = { menuShow = false },
             anchor = menuAnchor,
-            anchorContent = {
-                Text(
-                    text = selectedText,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                )
-            },
+            anchorContent = { DropdownValueIndicator(text = selectedText) },
             entries = listOf(
                 DropdownEntry(
                     items = items.mapIndexed { index, text ->
