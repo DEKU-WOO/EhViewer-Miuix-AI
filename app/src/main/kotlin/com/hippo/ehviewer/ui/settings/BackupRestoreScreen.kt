@@ -226,7 +226,6 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
             LiquidGlassDialog(
                 show = true,
                 title = stringResource(R.string.backup_cloud_restore),
-                            icon = MiuixIcons.FileDownloads,
                 onDismissRequest = { cont.resume(null) },
             ) {
                 LazyColumn(
@@ -287,7 +286,6 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
             LiquidGlassDialog(
                 show = true,
                 title = stringResource(R.string.backup_cloud_restore),
-                            icon = MiuixIcons.FileDownloads,
                 onDismissRequest = { cont.resume(null) },
             ) {
                 Column(
