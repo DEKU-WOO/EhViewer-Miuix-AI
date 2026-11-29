@@ -51,8 +51,8 @@ fun LiquidGlassSurface(
     val specularHighlight = if (isDark) LiquidGlassHighlightDark else LiquidGlassHighlightLight
 
     val finalContainerColor = if (shaderSupported) {
-        // 深色采用同色系暮紫基底 #251A38 低不透明通透遮罩，浅色保持纯白通透遮罩
-        if (isDark) DreamyPurplePalette.DarkGlassBase.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.18f)
+        // 深浅模式统一使用极薄通透遮罩，保留底层封面与列表的真实色彩
+        if (isDark) DreamyPurplePalette.DarkGlassBase.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.06f)
     } else if (backdrop != null) {
         val blurBase = if (isDark) DreamyPurplePalette.DarkGlassBase else containerColor
         blurBase.copy(alpha = if (isDark) 0.62f else 0.72f)
@@ -86,7 +86,7 @@ fun LiquidGlassSurface(
                         effects = {
                             padding = maxOf(padding, 40.dp.toPx())
                             vibrancy()
-                            blur(14.dp.toPx(), 14.dp.toPx())
+                            blur(3.dp.toPx(), 3.dp.toPx())
                             lens(
                                 refractionHeight = refractionHeight.toPx(),
                                 refractionAmount = refractionAmount.toPx(),
@@ -102,7 +102,7 @@ fun LiquidGlassSurface(
                         shape = { shape },
                         enabled = enabled,
                         effects = {
-                            blur(25.dp.toPx(), 25.dp.toPx())
+                            blur(3.dp.toPx(), 3.dp.toPx())
                         },
                         onDrawSurface = { drawRect(finalContainerColor) },
                     )

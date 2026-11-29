@@ -54,7 +54,6 @@ import com.ehviewer.core.ui.animation.InteractiveHighlight
 import com.ehviewer.core.ui.liquid.InnerShadow
 import com.ehviewer.core.ui.liquid.innerShadow
 import com.ehviewer.core.ui.liquid.lens
-import com.ehviewer.core.ui.liquid.vibrancy
 import com.ehviewer.core.ui.theme.DreamyPurplePalette
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
@@ -120,8 +119,7 @@ internal fun BottomBarBaseLayer(
                             shape = { pillShape },
                             effects = {
                                 padding = maxOf(padding, 40.dp.toPx())
-                                vibrancy()
-                                blur(5.dp.toPx(), 5.dp.toPx())
+                                blur(3.dp.toPx(), 3.dp.toPx())
                                 lens(
                                     refractionHeight = 7.dp.toPx(),
                                     refractionAmount = 28.dp.toPx(),
@@ -147,7 +145,7 @@ internal fun BottomBarBaseLayer(
                             backdrop = backdrop,
                             shape = { pillShape },
                             effects = {
-                                blur(25.dp.toPx(), 25.dp.toPx())
+                                blur(3.dp.toPx(), 3.dp.toPx())
                             },
                             onDrawSurface = {
                                 val blurBase = if (isDark) DreamyPurplePalette.DarkGlassBase else containerColor
@@ -207,8 +205,7 @@ internal fun BottomBarActiveTabsLayer(
                         shape = { pillShape },
                         enabled = activeBackdropSampling,
                         effects = {
-                            vibrancy()
-                            blur(5.dp.toPx(), 5.dp.toPx())
+                            blur(3.dp.toPx(), 3.dp.toPx())
                             lens(
                                 refractionHeight = 7.dp.toPx(),
                                 refractionAmount = 28.dp.toPx(),

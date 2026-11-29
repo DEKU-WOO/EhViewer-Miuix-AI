@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -51,15 +50,20 @@ fun readerGlassCardColors(): CardColors {
 
 @Composable
 private fun ReaderSettingIconSlot(icon: ImageVector) {
-    // 以阅读器设置卡片单行项的顶部内边距（12.dp）为基准：单行项 offsetY == 0 保持居中；
-    // 带副标题/滑块的多行项图标上移，对齐标题第一行文字的垂直中心。
+    // 向上越过 startAction 的紧贴包装节点，以整行高度和标题首行中心计算偏移；
+    // 单行项 offsetY == 0 保持居中，多行项精准对齐标题第一行。
     var offsetY by remember { mutableIntStateOf(0) }
-    val targetTopPx = with(LocalDensity.current) { 12.dp.toPx() }
+    val density = LocalDensity.current
+    val firstLineCenterPx = with(density) { 24.dp.toPx() }
     Box(
         modifier = Modifier
             .onGloballyPositioned { coordinates ->
-                val currentTopPx = coordinates.positionInParent().y
-                offsetY = (targetTopPx - currentTopPx).roundToInt().coerceAtMost(0)
+                var rowCoords = coordinates.parentLayoutCoordinates
+                while (rowCoords != null && rowCoords.size.height <= coordinates.size.height + 4) {
+                    rowCoords = rowCoords.parentLayoutCoordinates
+                }
+                val rowHeightPx = rowCoords?.size?.height ?: return@onGloballyPositioned
+                offsetY = (firstLineCenterPx - rowHeightPx / 2f).roundToInt().coerceAtMost(0)
             }
             .offset { IntOffset(0, offsetY) }
             .size(24.dp),

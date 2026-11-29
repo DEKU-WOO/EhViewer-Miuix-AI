@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -119,15 +118,20 @@ private fun PreferenceStartIconSlot(
     iconSize: Dp,
     enabled: Boolean = true,
 ) {
-    // 以单行条目的顶部内边距（16.dp）为基准：单行条目 offsetY == 0 保持垂直居中；
-    // 带副标题说明或滑块轨道的多行条目，图标上移对齐标题第一行文字的垂直中心。
+    // 向上越过 startAction 的紧贴包装节点，以整行高度和标题首行中心计算偏移；
+    // 单行条目 offsetY == 0 保持居中，多行条目精准对齐标题第一行。
     var offsetY by remember { mutableIntStateOf(0) }
-    val targetTopPx = with(LocalDensity.current) { 16.dp.toPx() }
+    val density = LocalDensity.current
+    val firstLineCenterPx = with(density) { 27.dp.toPx() }
     Box(
         modifier = Modifier
             .onGloballyPositioned { coordinates ->
-                val currentTopPx = coordinates.positionInParent().y
-                offsetY = (targetTopPx - currentTopPx).roundToInt().coerceAtMost(0)
+                var rowCoords = coordinates.parentLayoutCoordinates
+                while (rowCoords != null && rowCoords.size.height <= coordinates.size.height + 4) {
+                    rowCoords = rowCoords.parentLayoutCoordinates
+                }
+                val rowHeightPx = rowCoords?.size?.height ?: return@onGloballyPositioned
+                offsetY = (firstLineCenterPx - rowHeightPx / 2f).roundToInt().coerceAtMost(0)
             }
             .offset { IntOffset(0, offsetY) }
             .size(24.dp),

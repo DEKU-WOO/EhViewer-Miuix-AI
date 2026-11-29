@@ -112,8 +112,8 @@ val LiquidGlassHighlightDark = EdgeStroke(
  * 底部悬浮导航胶囊使用的高光规范；搜索栏、独立圆形毛玻璃按钮等与导航栏保持同一顺滑外轮廓描边。
  */
 val LiquidGlassNavHighlight = EdgeStroke(
-    width = 0.7.dp,
-    bevel = 6.dp,
+    width = 1.1.dp,
+    bevel = 1.5.dp,
     color = Color.White.copy(alpha = 0.14f),
     primary = EdgeLightSource(0.25f, 0.3f, -0.05f, intensity = 1.1f),
     secondary = EdgeLightSource(0.8f, 0.85f, -0.5f, intensity = 0.48f),

@@ -34,12 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.dp
@@ -67,9 +66,6 @@ import soup.compose.material.motion.animation.rememberSlideDistance
 
 @PublishedApi
 internal val ThemeRevealEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
-
-@PublishedApi
-internal val ThemeRevealRimColor = Color(0xFFDCC7FF)
 
 @Stable
 class ThemeRevealController(private val captureEnabled: Boolean = true) {
@@ -178,22 +174,28 @@ inline fun ComponentActivity.setMiuixContent(crossinline content: @Composable Di
                                 val maxX = maxOf(abs(center.x), abs(size.width - center.x))
                                 val maxY = maxOf(abs(center.y), abs(size.height - center.y))
                                 val maxRadius = sqrt(maxX * maxX + maxY * maxY)
-                                val currentRadius = maxRadius * progress
-                                val outsideCircle = Path().apply {
-                                    val screen = Path().apply { addRect(Rect(Offset.Zero, size)) }
-                                    val circle = Path().apply { addOval(Rect(center, currentRadius)) }
-                                    op(screen, circle, PathOperation.Difference)
-                                }
-                                clipPath(outsideCircle) {
+                                val featherPx = 64.dp.toPx()
+                                val endRadius = maxRadius + featherPx
+                                val outerRadius = endRadius * progress
+                                val innerRadius = (outerRadius - featherPx * 2f).coerceAtLeast(0f)
+                                if (outerRadius <= 0f) {
                                     drawImage(bitmap)
-                                }
-                                if (currentRadius > 0f && progress < 1f) {
+                                } else {
+                                    drawContext.canvas.saveLayer(Rect(Offset.Zero, size), Paint())
+                                    drawImage(bitmap)
                                     drawCircle(
-                                        color = ThemeRevealRimColor.copy(alpha = 0.24f * (1f - progress * 0.5f)),
+                                        brush = Brush.radialGradient(
+                                            0f to Color.Black,
+                                            (innerRadius / outerRadius).coerceIn(0f, 0.99f) to Color.Black,
+                                            1f to Color.Transparent,
+                                            center = center,
+                                            radius = outerRadius,
+                                        ),
                                         center = center,
-                                        radius = currentRadius,
-                                        style = Stroke(width = 1.5.dp.toPx()),
+                                        radius = outerRadius,
+                                        blendMode = BlendMode.DstOut,
                                     )
+                                    drawContext.canvas.restore()
                                 }
                             }
                         }

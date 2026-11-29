@@ -235,7 +235,7 @@ fun FloatingBottomBar(
     val isBlurMode = mode == FloatingBottomBarMode.Blur && backdrop != null
     val containerColor = if (isLiquidGlassMode) {
         // 底栏专属清透水晶底纱：保留轻微主题染色，避免遮罩盖住下层文字与封面。
-        if (isDark) DreamyPurplePalette.DarkGlassBase.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.07f)
+        if (isDark) DreamyPurplePalette.DarkGlassBase.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.06f)
     } else {
         colors.containerColor
     }
