@@ -3,6 +3,7 @@ package com.hippo.ehviewer.ui.settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -15,12 +16,17 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.integerArrayResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.fromHtml
@@ -28,7 +34,11 @@ import androidx.compose.ui.unit.dp
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.network.EhCookieStore
 import com.ehviewer.core.ui.component.BlurredBar
+import com.ehviewer.core.ui.component.DropdownEntry
+import com.ehviewer.core.ui.component.DropdownItem
+import com.ehviewer.core.ui.component.GlassIconDropdownMenu
 import com.ehviewer.core.ui.component.blurBackdropSource
+import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.util.AdaptiveBreakpoints
 import com.ehviewer.core.ui.util.readableWidth
@@ -39,11 +49,13 @@ import com.hippo.ehviewer.asMutableState
 import com.hippo.ehviewer.client.EhTagDatabase
 import com.hippo.ehviewer.client.EhUtils
 import com.hippo.ehviewer.collectAsState
+import com.hippo.ehviewer.ui.LocalThemeRevealController
 import com.hippo.ehviewer.ui.Screen
 import com.hippo.ehviewer.ui.destinations.FilterScreenDestination
 import com.hippo.ehviewer.ui.destinations.MyTagsScreenDestination
 import com.hippo.ehviewer.ui.destinations.UConfigScreenDestination
 import com.hippo.ehviewer.ui.main.NavigationIcon
+import com.hippo.ehviewer.ui.theme.resolveUseDarkTheme
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
 import com.hippo.ehviewer.ui.tools.awaitSelectItem
 import com.hippo.ehviewer.ui.tools.awaitSelectTime
@@ -54,6 +66,7 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.datetime.LocalTime
 import moe.tarsin.navigate
 import moe.tarsin.snackbar
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -62,7 +75,10 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.icon.extended.Album
 import top.yukonga.miuix.kmp.icon.extended.All
 import top.yukonga.miuix.kmp.icon.extended.Contacts
@@ -300,13 +316,73 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
 
                 SettingsSmallTitle(text = stringResource(id = R.string.dark_theme))
                 Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    SimpleMenuPreferenceInt(
-                        title = stringResource(id = R.string.dark_theme),
-                        entry = com.hippo.ehviewer.R.array.night_mode_entries,
-                        entryValueRes = com.hippo.ehviewer.R.array.night_mode_values,
-                        state = Settings.theme.asMutableState(),
-                        icon = MiuixIcons.Theme,
-                    )
+                    val themeEntries = stringArrayResource(id = com.hippo.ehviewer.R.array.night_mode_entries)
+                    val themeValues = integerArrayResource(id = com.hippo.ehviewer.R.array.night_mode_values)
+                    check(themeEntries.size == themeValues.size)
+                    val currentTheme by Settings.theme.collectAsState()
+                    val selectedThemeIndex = themeValues.indexOf(currentTheme).coerceAtLeast(0)
+                    val selectedThemeText = themeEntries[selectedThemeIndex]
+                    val themeMenuAnchor = rememberGlassPopupAnchor()
+                    var themeMenuShow by remember { mutableStateOf(false) }
+                    val revealController = LocalThemeRevealController.current
+                    val isSystemDark = isSystemInDarkTheme()
+                    Box {
+                        BasicComponent(
+                            title = stringResource(id = R.string.dark_theme),
+                            startAction = preferenceStartAction(MiuixIcons.Theme),
+                            endActions = {
+                                Text(
+                                    text = selectedThemeText,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                                Icon(
+                                    imageVector = MiuixIcons.Basic.ArrowRight,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    modifier = Modifier
+                                        .padding(start = 8.dp)
+                                        .size(20.dp)
+                                        .graphicsLayer { rotationZ = 90f },
+                                )
+                            },
+                            modifier = Modifier.glassPopupAnchor(themeMenuAnchor, cornerRadius = 16.dp),
+                            onClick = { themeMenuShow = true },
+                        )
+                        GlassIconDropdownMenu(
+                            show = themeMenuShow,
+                            onDismissRequest = { themeMenuShow = false },
+                            anchor = themeMenuAnchor,
+                            anchorContent = {
+                                Text(
+                                    text = selectedThemeText,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            },
+                            entries = listOf(
+                                DropdownEntry(
+                                    items = themeValues.mapIndexed { index, targetMode ->
+                                        DropdownItem(
+                                            text = themeEntries[index],
+                                            selected = targetMode == currentTheme,
+                                            onClickWithOffset = { optionRootOffset ->
+                                                val wasDark = resolveUseDarkTheme(Settings.theme.value, isSystemDark)
+                                                val willBeDark = resolveUseDarkTheme(targetMode, isSystemDark)
+                                                if (wasDark != willBeDark) {
+                                                    revealController.switchThemeWithReveal(optionRootOffset) {
+                                                        Settings.theme.value = targetMode
+                                                    }
+                                                } else {
+                                                    Settings.theme.value = targetMode
+                                                }
+                                            },
+                                        )
+                                    },
+                                ),
+                            ),
+                            backdrop = backdrop,
+                            visuals = liquidGlassPopupVisuals(),
+                        )
+                    }
                     SwitchPreference(
                         title = stringResource(id = R.string.black_dark_theme),
                         state = Settings.blackDarkTheme.asMutableState(),

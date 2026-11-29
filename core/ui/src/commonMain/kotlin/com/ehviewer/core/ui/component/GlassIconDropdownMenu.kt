@@ -21,8 +21,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
@@ -54,6 +56,7 @@ data class DropdownItem(
     val icon: ImageVector? = null,
     val summary: String? = null,
     val children: List<DropdownItem>? = null,
+    val onClickWithOffset: ((Offset) -> Unit)? = null,
 )
 
 data class DropdownEntry(
@@ -163,6 +166,7 @@ private fun DropdownMenuItemRow(
     modifier: Modifier = Modifier,
 ) {
     val accentColor = activeAccentColor()
+    var itemBounds by remember { mutableStateOf(Rect.Zero) }
     val textColor = when {
         !item.enabled -> MiuixTheme.colorScheme.disabledOnSurface
         item.selected -> accentColor
@@ -170,6 +174,7 @@ private fun DropdownMenuItemRow(
     }
     Row(
         modifier = modifier
+            .onGloballyPositioned { itemBounds = it.boundsInRoot() }
             .fillMaxWidth()
             .widthIn(min = 168.dp)
             .defaultMinSize(minHeight = 46.dp)
@@ -178,7 +183,10 @@ private fun DropdownMenuItemRow(
                 role = Role.Button,
                 indication = MiuixIndication(),
                 interactionSource = null,
-                onClick = onClick,
+                onClick = {
+                    item.onClickWithOffset?.invoke(itemBounds.center)
+                    onClick()
+                },
             )
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
