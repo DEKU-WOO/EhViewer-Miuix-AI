@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
@@ -45,12 +44,8 @@ import androidx.compose.ui.res.integerArrayResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.ehviewer.core.ui.component.DropdownEntry
-import com.ehviewer.core.ui.component.DropdownItem
-import com.ehviewer.core.ui.component.GlassIconDropdownMenu
 import com.ehviewer.core.ui.component.LocalBackdrop
 import com.ehviewer.core.ui.component.Slider
 import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
@@ -76,11 +71,8 @@ import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
-import top.yukonga.miuix.kmp.glass.glassPopupAnchor
-import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.basic.ArrowRight
-import top.yukonga.miuix.kmp.icon.basic.ArrowUpDown
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
@@ -369,33 +361,14 @@ fun HtmlPreference(
     }
 }
 
+/**
+ * 设置页统一下拉项。
+ *
+ * [itemIcons] 仅为兼容既有调用保留；菜单统一由原生 GlassDropdownPreference 渲染，
+ * 避免在滚动条目内部挂载自定义 GlassTransformPopup 产生无限高度测量。
+ */
 @Composable
-private fun DropdownValueIndicator(
-    text: String,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BasicText(
-            text = text,
-            style = MiuixTheme.textStyles.body2.copy(color = MiuixTheme.colorScheme.onSurfaceVariantSummary),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 132.dp),
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Icon(
-            imageVector = MiuixIcons.Basic.ArrowUpDown,
-            contentDescription = null,
-            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.size(15.dp),
-        )
-    }
-}
-
-@Composable
+@Suppress("UNUSED_PARAMETER")
 fun SimpleMenuPreference(
     title: String,
     items: List<String>,
@@ -407,60 +380,18 @@ fun SimpleMenuPreference(
     backdrop: Backdrop? = LocalBackdrop.current,
     enabled: Boolean = true,
 ) {
-    if (itemIcons == null) {
-        GlassDropdownPreference(
-            title = title,
-            summary = summary,
-            items = items,
-            selectedIndex = selectedIndex,
-            backdrop = backdrop,
-            visuals = liquidGlassPopupVisuals(),
-            showValue = true,
-            enabled = enabled,
-            startAction = preferenceStartAction(icon = icon, enabled = enabled, title = title, summary = summary),
-            onSelectedIndexChange = onSelectedIndexChange,
-        )
-        return
-    }
-
-    val menuAnchor = rememberGlassPopupAnchor()
-    var menuShow by remember { mutableStateOf(false) }
-    val selectedText = items.getOrElse(selectedIndex) { "" }
-    Box(modifier = Modifier.fillMaxWidth()) {
-        BasicComponent(
-            enabled = enabled,
-            endActions = {
-                DropdownValueIndicator(
-                    text = selectedText,
-                    modifier = Modifier.glassPopupAnchor(menuAnchor, cornerRadius = 12.dp),
-                )
-            },
-            onClick = { menuShow = true },
-        ) {
-            PreferenceTitleBlock(icon = icon, title = title, summary = summary, enabled = enabled)
-        }
-        GlassIconDropdownMenu(
-            show = menuShow,
-            onDismissRequest = { menuShow = false },
-            anchor = menuAnchor,
-            anchorContent = { DropdownValueIndicator(text = selectedText) },
-            entries = listOf(
-                DropdownEntry(
-                    items = items.mapIndexed { index, text ->
-                        DropdownItem(
-                            text = text,
-                            icon = itemIcons.getOrNull(index),
-                            selected = index == selectedIndex,
-                            onClick = { onSelectedIndexChange(index) },
-                        )
-                    },
-                ),
-            ),
-            backdrop = backdrop,
-            visuals = liquidGlassPopupVisuals(),
-            compact = true,
-        )
-    }
+    GlassDropdownPreference(
+        title = title,
+        summary = summary,
+        items = items,
+        selectedIndex = selectedIndex,
+        backdrop = backdrop,
+        visuals = liquidGlassPopupVisuals(),
+        showValue = true,
+        enabled = enabled,
+        startAction = preferenceStartAction(icon = icon, enabled = enabled, title = title, summary = summary),
+        onSelectedIndexChange = onSelectedIndexChange,
+    )
 }
 
 @Composable
