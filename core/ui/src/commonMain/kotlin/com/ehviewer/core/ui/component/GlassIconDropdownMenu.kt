@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +29,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,6 +88,11 @@ fun BoxScope.GlassIconDropdownMenu(
     val subIdx = activeSubmenuIndex
     val subItems = subIdx?.let { flatItems.getOrNull(it)?.children }
     val submenuShown = show && !subItems.isNullOrEmpty()
+    // 菜单可能位于可滚动容器（LazyColumn / verticalScroll）子项内，此时父级 maxHeight 为
+    // Constraints.Infinity；用窗口高度作为上限兜底，避免测量出 Int.MAX_VALUE 触发尺寸越界崩溃。
+    val maxPopupHeight = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.height.toDp()
+    }.takeIf { it > 0.dp } ?: 720.dp
 
     GlassTransformPopup(
         show = show,
@@ -100,7 +108,9 @@ fun BoxScope.GlassIconDropdownMenu(
                 anchorContent()
             }
         },
-        modifier = modifier.onGloballyPositioned { primaryPanelBounds = it.boundsInWindow() },
+        modifier = modifier
+            .heightIn(max = maxPopupHeight)
+            .onGloballyPositioned { primaryPanelBounds = it.boundsInWindow() },
         stacked = submenuShown,
         sizing = sizing,
         horizontalAlignment = horizontalAlignment,
