@@ -175,7 +175,7 @@ inline fun ComponentActivity.setMiuixContent(crossinline content: @Composable Di
                                 val maxY = maxOf(abs(center.y), abs(size.height - center.y))
                                 val maxRadius = sqrt(maxX * maxX + maxY * maxY)
                                 val featherPx = 64.dp.toPx()
-                                val endRadius = maxRadius + featherPx
+                                val endRadius = maxRadius + featherPx * 2f
                                 val outerRadius = endRadius * progress
                                 val innerRadius = (outerRadius - featherPx * 2f).coerceAtLeast(0f)
                                 if (outerRadius <= 0f) {

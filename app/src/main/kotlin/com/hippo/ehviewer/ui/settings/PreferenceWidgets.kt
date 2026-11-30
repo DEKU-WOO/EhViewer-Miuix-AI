@@ -138,8 +138,6 @@ internal fun PreferenceTitleBlock(
         if (icon != null) {
             Box(
                 modifier = Modifier
-                    // 补偿 Text 默认字体顶部 ascent 留白，让图标对齐汉字视觉中心
-                    .padding(top = 2.dp)
                     .width(24.dp)
                     .height(firstLineHeight),
                 contentAlignment = Alignment.Center,
