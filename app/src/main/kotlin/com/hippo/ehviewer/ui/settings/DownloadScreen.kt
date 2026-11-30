@@ -107,7 +107,6 @@ import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Stopwatch
 import top.yukonga.miuix.kmp.icon.extended.Tasks
 import top.yukonga.miuix.kmp.icon.extended.Timer
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val URI_FLAGS = FLAG_GRANT_READ_URI_PERMISSION or FLAG_GRANT_WRITE_URI_PERMISSION
@@ -179,11 +178,7 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                     ArrowPreference(
                         title = stringResource(id = R.string.settings_download_download_location),
                         summary = downloadLocationState.toUri().displayPath,
-                        startAction = preferenceStartAction(
-                            icon = MiuixIcons.Folder,
-                            title = stringResource(id = R.string.settings_download_download_location),
-                            summary = downloadLocationState.toUri().displayPath,
-                        ),
+                        icon = MiuixIcons.Folder,
                         onClick = {
                             launchIO {
                                 val defaultDownloadDir = AppConfig.defaultDownloadDir

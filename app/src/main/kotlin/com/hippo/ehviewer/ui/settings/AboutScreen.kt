@@ -50,7 +50,6 @@ import top.yukonga.miuix.kmp.icon.extended.Link
 import top.yukonga.miuix.kmp.icon.extended.Notes
 import top.yukonga.miuix.kmp.icon.extended.TopDownloads
 import top.yukonga.miuix.kmp.icon.extended.Update
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val REPO_URL = "https://github.com/${BuildConfig.REPO_NAME}"
@@ -142,10 +141,7 @@ fun AnimatedVisibilityScope.AboutScreen(navigator: DestinationsNavigator) = Scre
                     )
                     ArrowPreference(
                         title = stringResource(id = R.string.license),
-                        startAction = preferenceStartAction(
-                            icon = MiuixIcons.File,
-                            title = stringResource(id = R.string.license),
-                        ),
+                        icon = MiuixIcons.File,
                         onClick = { navigate(LicenseScreenDestination) },
                     )
                     Preference(
@@ -164,11 +160,7 @@ fun AnimatedVisibilityScope.AboutScreen(navigator: DestinationsNavigator) = Scre
                     ArrowPreference(
                         title = stringResource(id = R.string.settings_about_check_for_updates),
                         summary = stringResource(id = R.string.update_pref_manual_check_idle),
-                        startAction = preferenceStartAction(
-                            icon = MiuixIcons.Update,
-                            title = stringResource(id = R.string.settings_about_check_for_updates),
-                            summary = stringResource(id = R.string.update_pref_manual_check_idle),
-                        ),
+                        icon = MiuixIcons.Update,
                         onClick = { navigate(UpdateScreenDestination) },
                     )
                 }

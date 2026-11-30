@@ -60,7 +60,6 @@ import com.ramcosta.composedestinations.annotation.RootGraph
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlin.coroutines.resume
 import moe.tarsin.snackbar
-import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -72,6 +71,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.extended.Create
+import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.MindMap
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Settings as SettingsIcon
@@ -497,9 +497,10 @@ fun AnimatedVisibilityScope.AiTranslationScreen(navigator: DestinationsNavigator
                         .padding(horizontal = 12.dp, vertical = 4.dp),
                 ) {
                     val cacheCount by remember { EhDB.translationCountFlow }.collectAsState(0)
-                    BasicComponent(
+                    Preference(
                         title = stringResource(R.string.settings_ai_translation_cache_title),
                         summary = stringResource(R.string.settings_ai_translation_cache_summary, cacheCount),
+                        icon = MiuixIcons.Delete,
                         onClick = { clearTranslationCache() },
                     )
                 }

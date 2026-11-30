@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -75,6 +76,7 @@ fun BoxScope.GlassIconDropdownMenu(
     sizing: GlassPopupSizing = GlassPopupSizing(),
     horizontalAlignment: Alignment.Horizontal = Alignment.End,
     visuals: GlassPopupVisuals = liquidGlassPopupVisuals(),
+    compact: Boolean = false,
 ) {
     var activeSubmenuIndex by remember(show) { mutableStateOf<Int?>(null) }
     var primaryPanelBounds by remember(show) { mutableStateOf<Rect?>(null) }
@@ -112,6 +114,7 @@ fun BoxScope.GlassIconDropdownMenu(
                     item = item,
                     reserveIconSlot = hasAnyIcon,
                     hasChildren = hasChildren,
+                    compact = compact,
                     modifier = Modifier.onGloballyPositioned { rowBounds[index] = it.boundsInWindow() },
                     onClick = {
                         if (hasChildren) {
@@ -150,6 +153,7 @@ fun BoxScope.GlassIconDropdownMenu(
                         item = subItem,
                         reserveIconSlot = hasAnySubIcon,
                         hasChildren = false,
+                        compact = compact,
                         onClick = {
                             subItem.onClick()
                             activeSubmenuIndex = null
@@ -169,6 +173,7 @@ private fun DropdownMenuItemRow(
     hasChildren: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val accentColor = activeAccentColor()
     var itemBounds by remember { mutableStateOf(Rect.Zero) }
@@ -178,6 +183,7 @@ private fun DropdownMenuItemRow(
         else -> MiuixTheme.colorScheme.onSurface
     }
     val isMultiLine = item.summary != null
+    val iconSlotSize = if (compact) 18.dp else 20.dp
     Row(
         modifier = modifier
             .onGloballyPositioned { itemBounds = it.boundsInRoot() }
@@ -200,7 +206,7 @@ private fun DropdownMenuItemRow(
         if (reserveIconSlot) {
             Box(
                 modifier = Modifier
-                    .size(20.dp)
+                    .size(iconSlotSize)
                     .then(if (isMultiLine) Modifier.padding(top = 2.dp) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
@@ -209,21 +215,33 @@ private fun DropdownMenuItemRow(
                         imageVector = iconVector,
                         contentDescription = null,
                         tint = if (item.enabled) accentColor else MiuixTheme.colorScheme.disabledOnSurface,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(iconSlotSize),
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(if (compact) 8.dp else 10.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = item.text,
-                color = textColor,
-                fontSize = 15.sp,
-                fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (compact) {
+                BasicText(
+                    text = item.text,
+                    style = MiuixTheme.textStyles.body2.copy(
+                        color = textColor,
+                        fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                Text(
+                    text = item.text,
+                    color = textColor,
+                    fontSize = 15.sp,
+                    fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             item.summary?.let { summary ->
                 Text(
                     text = summary,

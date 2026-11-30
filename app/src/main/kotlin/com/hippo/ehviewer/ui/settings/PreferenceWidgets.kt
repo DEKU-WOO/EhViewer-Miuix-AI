@@ -16,13 +16,14 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,13 +39,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.integerArrayResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import com.ehviewer.core.ui.component.DropdownEntry
 import com.ehviewer.core.ui.component.DropdownItem
 import com.ehviewer.core.ui.component.GlassIconDropdownMenu
@@ -68,16 +73,16 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.icon.basic.ArrowUpDown
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
@@ -118,35 +123,81 @@ internal fun SettingsSmallTitle(text: String, first: Boolean = false, modifier: 
     )
 }
 
+/**
+ * 偏好项标题区：左侧图标严格对齐标题第一行的垂直中心。
+ *
+ * 图标槽高度由标题第一行的真实排版高度回填（onTextLayout），因此 1~6 行的标题/说明
+ * 条目都无需字符数估算或硬编码偏移，多行说明时图标始终与第一行文字居中对齐。
+ */
+@Composable
+internal fun PreferenceTitleBlock(
+    icon: ImageVector?,
+    title: String,
+    summary: String?,
+    enabled: Boolean,
+) {
+    var firstLineHeight by remember { mutableStateOf(22.dp) }
+    val density = LocalDensity.current
+    val titleColor = if (enabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSurface
+    val summaryColor = if (enabled) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.disabledOnSurface
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+    ) {
+        if (icon != null) {
+            Box(
+                modifier = Modifier
+                    .width(24.dp)
+                    .height(firstLineHeight),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = if (enabled) activeAccentColor() else MiuixTheme.colorScheme.disabledOnSurface,
+                )
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            BasicText(
+                text = title,
+                style = MiuixTheme.textStyles.headline1.copy(color = titleColor),
+                onTextLayout = { layoutResult ->
+                    if (layoutResult.lineCount > 0) {
+                        val h = with(density) {
+                            (layoutResult.getLineBottom(0) - layoutResult.getLineTop(0)).toDp()
+                        }
+                        if (h > 0.dp) firstLineHeight = h
+                    }
+                },
+            )
+            if (!summary.isNullOrEmpty()) {
+                Text(
+                    text = summary,
+                    style = MiuixTheme.textStyles.body2,
+                    color = summaryColor,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 供 MIUIX SliderPreference 使用的起始图标槽。
+ *
+ * MIUIX SliderPreference 的 startAction 本身就位于滑块上方的标题行内，因此固定 24.dp
+ * 图标槽居中即可精准对齐，不需要任何向上偏移。
+ */
 @Composable
 private fun PreferenceStartIconSlot(
     icon: ImageVector,
     iconSize: Dp,
     enabled: Boolean = true,
-    title: String? = null,
-    summary: String? = null,
 ) {
-    fun visualWidthUnits(text: String): Float =
-        text.sumOf { ch -> if (ch.code >= 0x2E80) 1.0 else 0.55 }.toFloat()
-
-    val titleExtraLines = if (title.isNullOrEmpty()) 0 else {
-        ((visualWidthUnits(title) - 0.1f) / 17.5f).toInt().coerceIn(0, 1)
-    }
-    val summaryLines = if (summary.isNullOrEmpty()) 0 else {
-        summary.lines().sumOf { line ->
-            if (line.isEmpty()) 1 else ((visualWidthUnits(line) - 0.1f) / 19.5f).toInt() + 1
-        }.coerceIn(1, 5)
-    }
-    val extraLines = titleExtraLines + summaryLines
-    val upwardDp = when (extraLines) {
-        0 -> 0.dp
-        1 -> (-8.5).dp
-        else -> (-(9 * extraLines)).dp
-    }
     Box(
-        modifier = Modifier
-            .offset(y = upwardDp)
-            .size(24.dp),
+        modifier = Modifier.size(24.dp),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -165,12 +216,9 @@ fun PreferenceHeader(
     childRoute: DirectionDestinationSpec,
     navigator: DestinationsNavigator,
 ) {
-    val titleText = stringResource(title)
     ArrowPreference(
-        title = titleText,
-        startAction = {
-            PreferenceStartIconSlot(icon = icon, iconSize = 24.dp, title = titleText)
-        },
+        title = stringResource(title),
+        icon = icon,
         onClick = { navigator.navigate(childRoute) },
     )
 }
@@ -182,7 +230,7 @@ internal fun preferenceStartAction(
     summary: String? = null,
 ): (@Composable () -> Unit)? = icon?.let { vector ->
     {
-        PreferenceStartIconSlot(icon = vector, iconSize = 22.dp, enabled = enabled, title = title, summary = summary)
+        PreferenceStartIconSlot(icon = vector, iconSize = 22.dp, enabled = enabled)
     }
 }
 
@@ -193,12 +241,33 @@ fun Preference(
     icon: ImageVector? = null,
     onClick: () -> Unit = {},
 ) {
+    BasicComponent(onClick = onClick) {
+        PreferenceTitleBlock(icon = icon, title = title, summary = summary, enabled = true)
+    }
+}
+
+@Composable
+fun ArrowPreference(
+    title: String,
+    summary: String? = null,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit = {},
+) {
     BasicComponent(
-        title = title,
-        summary = summary,
-        startAction = preferenceStartAction(icon = icon, title = title, summary = summary),
+        enabled = enabled,
+        endActions = {
+            Icon(
+                imageVector = MiuixIcons.Basic.ArrowRight,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.size(16.dp),
+            )
+        },
         onClick = onClick,
-    )
+    ) {
+        PreferenceTitleBlock(icon = icon, title = title, summary = summary, enabled = enabled)
+    }
 }
 
 @Composable
@@ -209,14 +278,18 @@ fun SwitchPreference(
     enabled: Boolean = true,
     icon: ImageVector? = null,
 ) {
-    SwitchPreference(
-        checked = state.value,
-        onCheckedChange = { state.value = it },
-        title = title,
-        summary = summary,
+    BasicComponent(
         enabled = enabled,
-        startAction = preferenceStartAction(icon = icon, enabled = enabled, title = title, summary = summary),
-    )
+        endActions = {
+            Switch(
+                checked = state.value,
+                onCheckedChange = { state.value = it },
+            )
+        },
+        onClick = { state.value = !state.value },
+    ) {
+        PreferenceTitleBlock(icon = icon, title = title, summary = summary, enabled = enabled)
+    }
 }
 
 @Composable
@@ -257,7 +330,7 @@ fun UrlPreference(
     ArrowPreference(
         title = title,
         summary = url,
-        startAction = preferenceStartAction(icon = icon, title = title, summary = url),
+        icon = icon,
         onClick = { openBrowser(url) },
     )
 }
@@ -269,12 +342,9 @@ fun HtmlPreference(
     icon: ImageVector? = null,
     onClick: () -> Unit = {},
 ) {
-    BasicComponent(
-        title = title,
-        summary = summary?.text,
-        startAction = preferenceStartAction(icon = icon, title = title, summary = summary?.text),
-        onClick = onClick,
-    )
+    BasicComponent(onClick = onClick) {
+        PreferenceTitleBlock(icon = icon, title = title, summary = summary?.text, enabled = true)
+    }
 }
 
 @Composable
@@ -286,17 +356,19 @@ private fun DropdownValueIndicator(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        BasicText(
             text = text,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            style = MiuixTheme.textStyles.body2.copy(color = MiuixTheme.colorScheme.onSurfaceVariantSummary),
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 132.dp),
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(4.dp))
         Icon(
             imageVector = MiuixIcons.Basic.ArrowUpDown,
             contentDescription = null,
             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(15.dp),
         )
     }
 }
@@ -332,51 +404,49 @@ fun SimpleMenuPreference(
     val menuAnchor = rememberGlassPopupAnchor()
     var menuShow by remember { mutableStateOf(false) }
     val selectedText = items.getOrElse(selectedIndex) { "" }
-    Box(modifier = Modifier.fillMaxWidth()) {
-        BasicComponent(
-            enabled = enabled,
-            startAction = preferenceStartAction(icon = icon, enabled = enabled, title = title, summary = summary),
-            endActions = {
-                DropdownValueIndicator(
-                    text = selectedText,
-                    modifier = Modifier.glassPopupAnchor(menuAnchor, cornerRadius = 12.dp),
-                )
-            },
-            onClick = { menuShow = true },
-        ) {
-            Text(
-                text = title,
-                style = MiuixTheme.textStyles.headline1,
-                color = if (enabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSurface,
+    BasicComponent(
+        enabled = enabled,
+        endActions = {
+            DropdownValueIndicator(
+                text = selectedText,
+                modifier = Modifier.glassPopupAnchor(menuAnchor, cornerRadius = 12.dp),
             )
-            if (!summary.isNullOrEmpty()) {
-                Text(
-                    text = summary,
-                    style = MiuixTheme.textStyles.body2,
-                    color = if (enabled) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.disabledOnSurface,
+        },
+        onClick = { menuShow = true },
+    ) {
+        PreferenceTitleBlock(icon = icon, title = title, summary = summary, enabled = enabled)
+    }
+    // 设置页位于可纵向滚动容器中，父级 maxHeight 为 Constraints.Infinity；
+    // 菜单必须承载在独立 Popup 窗口中，避免测量出 Int.MAX_VALUE 高度导致尺寸越界闪退。
+    if (menuShow) {
+        Popup(
+            onDismissRequest = { menuShow = false },
+            properties = PopupProperties(focusable = true),
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                GlassIconDropdownMenu(
+                    show = true,
+                    onDismissRequest = { menuShow = false },
+                    anchor = menuAnchor,
+                    anchorContent = { DropdownValueIndicator(text = selectedText) },
+                    entries = listOf(
+                        DropdownEntry(
+                            items = items.mapIndexed { index, text ->
+                                DropdownItem(
+                                    text = text,
+                                    icon = itemIcons.getOrNull(index),
+                                    selected = index == selectedIndex,
+                                    onClick = { onSelectedIndexChange(index) },
+                                )
+                            },
+                        ),
+                    ),
+                    backdrop = backdrop,
+                    visuals = liquidGlassPopupVisuals(),
+                    compact = true,
                 )
             }
         }
-        GlassIconDropdownMenu(
-            show = menuShow,
-            onDismissRequest = { menuShow = false },
-            anchor = menuAnchor,
-            anchorContent = { DropdownValueIndicator(text = selectedText) },
-            entries = listOf(
-                DropdownEntry(
-                    items = items.mapIndexed { index, text ->
-                        DropdownItem(
-                            text = text,
-                            icon = itemIcons.getOrNull(index),
-                            selected = index == selectedIndex,
-                            onClick = { onSelectedIndexChange(index) },
-                        )
-                    },
-                ),
-            ),
-            backdrop = backdrop,
-            visuals = liquidGlassPopupVisuals(),
-        )
     }
 }
 
@@ -424,14 +494,13 @@ fun WorkPreference(
         ProgressDialog()
     }
     BasicComponent(
-        title = title,
-        summary = summary,
-        startAction = preferenceStartAction(icon = icon, title = title, summary = summary),
         onClick = {
             completed = false
             coroutineScope.launch(block = work).invokeOnCompletion { completed = true }
         },
-    )
+    ) {
+        PreferenceTitleBlock(icon = icon, title = title, summary = summary, enabled = true)
+    }
 }
 
 @Composable
@@ -451,9 +520,6 @@ fun <I, O> LauncherPreference(
         ProgressDialog()
     }
     BasicComponent(
-        title = title,
-        summary = summary,
-        startAction = preferenceStartAction(icon = icon, title = title, summary = summary),
         onClick = {
             coroutineScope.launch {
                 val o = suspendCoroutine { cont ->
@@ -464,7 +530,9 @@ fun <I, O> LauncherPreference(
                 work(o)
             }.invokeOnCompletion { completed = true }
         },
-    )
+    ) {
+        PreferenceTitleBlock(icon = icon, title = title, summary = summary, enabled = true)
+    }
 }
 
 /**

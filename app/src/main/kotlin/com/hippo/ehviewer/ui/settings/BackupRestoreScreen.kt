@@ -581,13 +581,6 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
                             idleSummary
                         }
                         BasicComponent(
-                            title = syncTitle,
-                            summary = syncSummary,
-                            startAction = preferenceStartAction(
-                                icon = MiuixIcons.ConvertFile,
-                                title = syncTitle,
-                                summary = syncSummary,
-                            ),
                             onClick = {
                                 if (webdavSyncState.isSyncing) return@BasicComponent
                                 if (isMeteredNetwork(context)) {
@@ -604,7 +597,14 @@ fun AnimatedVisibilityScope.BackupRestoreScreen(navigator: DestinationsNavigator
                                     )
                                 }
                             },
-                        )
+                        ) {
+                            PreferenceTitleBlock(
+                                icon = MiuixIcons.ConvertFile,
+                                title = syncTitle,
+                                summary = syncSummary,
+                                enabled = true,
+                            )
+                        }
                         SwitchPreference(
                             title = stringResource(R.string.backup_webdav_auto),
                             icon = MiuixIcons.Refresh,

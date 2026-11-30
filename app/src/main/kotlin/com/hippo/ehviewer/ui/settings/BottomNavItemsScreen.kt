@@ -203,6 +203,7 @@ fun AnimatedVisibilityScope.BottomNavItemsScreen(navigator: DestinationsNavigato
                     entry = com.hippo.ehviewer.R.array.nav_bar_style_entries,
                     entryValueRes = com.hippo.ehviewer.R.array.nav_bar_style_entry_values,
                     state = Settings.navBarStyle.asMutableState(),
+                    icon = MiuixIcons.Sidebar,
                     itemIcons = listOf(MiuixIcons.All, MiuixIcons.Sidebar, MiuixIcons.GridView),
                 )
             }
