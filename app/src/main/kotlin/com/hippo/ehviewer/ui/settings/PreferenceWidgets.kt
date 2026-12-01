@@ -149,7 +149,9 @@ internal fun PreferenceTitleBlock(
                     tint = if (enabled) activeAccentColor() else MiuixTheme.colorScheme.disabledOnSurface,
                 )
             }
-            Spacer(modifier = Modifier.width(16.dp))
+            // 与 MIUIX GlassDropdownPreference 对 startAction 的默认间距保持一致（12.dp），
+            // 确保普通项与下拉项的标题左缘在全页严格对齐。
+            Spacer(modifier = Modifier.width(12.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
             BasicText(

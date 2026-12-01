@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
@@ -102,12 +103,42 @@ fun AnimatedVisibilityScope.MainTabsScreen(navigator: DestinationsNavigator) {
     var isProgrammaticSwitch by remember { mutableStateOf(false) }
     val crossProgress = remember { Animatable(0f) }
 
+    // ── 页面手势拖动信号：供外置底栏复用同一套玻璃抬升 / 弹性缩放动画 ──
+    // 仅真实手指按住 Pager 且横向位移越过 0.02 死区时抬升；松手后的惯性归位阶段持续保持，
+    // 彻底停稳后立即回落。死区同时过滤竖滑列表的斜向微抖，programmatic 标记过滤点击 Tab /
+    // 跨页平推的程序化滚动，避免与点击切页动效打架。
+    val isPagerDragged by pagerState.interactionSource.collectIsDraggedAsState()
+    val pageDragStarted by remember(pagerState) {
+        derivedStateOf {
+            val programmaticScroll = isProgrammaticSwitch || outgoingSnapshot != null
+            !programmaticScroll &&
+                !SelectionModeController.active &&
+                isPagerDragged &&
+                pagerState.pageCount > 1 &&
+                abs(pagerState.currentPageOffsetFraction) > 0.02f
+        }
+    }
+    val pageDragHolding by remember(pagerState) {
+        derivedStateOf {
+            val programmaticScroll = isProgrammaticSwitch || outgoingSnapshot != null
+            !programmaticScroll &&
+                !SelectionModeController.active &&
+                (isPagerDragged || pagerState.isScrollInProgress)
+        }
+    }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pageDragStarted to pageDragHolding }.collect { (started, holding) ->
+            tabsViewModel.updatePageDragging(started || (holding && tabsViewModel.pageDraggingState))
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             pendingCapture = null
             outgoingSnapshot = null
             isProgrammaticSwitch = false
             tabsViewModel.updateGesturePosition(null)
+            tabsViewModel.updatePageDragging(false)
         }
     }
 

@@ -400,6 +400,16 @@ class MainTabsViewModel : ViewModel() {
     private val _tabGesturePosition = mutableStateOf<Float?>(null)
     val tabGesturePositionState: State<Float?> = _tabGesturePosition
 
+    /** Pager 是否处于真实手势拖动（含松手后的惯性归位）阶段，供外置底栏复用同一套玻璃抬升动画。 */
+    private val _pageDragging = mutableStateOf(false)
+    val pageDraggingState: Boolean get() = _pageDragging.value
+
+    fun updatePageDragging(dragging: Boolean) {
+        if (_pageDragging.value != dragging) {
+            _pageDragging.value = dragging
+        }
+    }
+
     private val commandSeq = AtomicLong(0L)
     private val _switchCommand = MutableStateFlow<TabSwitchCommand?>(null)
     val switchCommand: StateFlow<TabSwitchCommand?> = _switchCommand.asStateFlow()

@@ -641,6 +641,7 @@ class MainActivity : AppCompatActivity() {
                                             },
                                             backdrop = contentBackdrop,
                                             sensorEnabled = isOnMainTabs,
+                                            isExternalPageDragging = { tabsViewModel.pageDraggingState },
                                             modifier = Modifier.fillMaxWidth(),
                                         )
                                     }

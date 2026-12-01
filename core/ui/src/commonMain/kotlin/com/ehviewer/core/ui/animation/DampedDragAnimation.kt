@@ -77,19 +77,25 @@ internal class DampedDragAnimation(
     val scaleY: Float get() = scaleYAnimation.value
     val velocity: Float get() = velocityAnimation.value
 
+    private var barLifted = false
+    private var externalLifted = false
+
     val modifier: Modifier = Modifier.pointerInput(Unit) {
         inspectDragGestures(
             onDragStart = { down ->
                 onDragStarted(down.position)
-                press()
+                barLifted = true
+                syncLift()
             },
             onDragEnd = {
                 onDragStopped()
-                release()
+                barLifted = false
+                syncLift()
             },
             onDragCancel = {
                 onDragCancelled()
-                release()
+                barLifted = false
+                syncLift()
             },
         ) { change, dragAmount ->
             val isInside = canDrag(change.position)
@@ -97,6 +103,24 @@ internal class DampedDragAnimation(
             if (isInside && wasInside) {
                 onDrag(size, dragAmount)
             }
+        }
+    }
+
+    /**
+     * 外部视觉抬升源（如手指拖动 Pager 切页）：与按住底栏拖动共用同一套弹簧状态机，
+     * 任一来源保持抬起即维持放大 / 玻璃高光，全部释放后才弹性缩回，避免两套动画互相打架。
+     */
+    fun setExternalLifted(lifted: Boolean) {
+        if (externalLifted == lifted) return
+        externalLifted = lifted
+        syncLift()
+    }
+
+    private fun syncLift() {
+        if (barLifted || externalLifted) {
+            press()
+        } else {
+            release()
         }
     }
 
@@ -143,7 +167,8 @@ internal class DampedDragAnimation(
                 if (velocity != 0f) {
                     launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
                 }
-                release()
+                // 仍处于按住底栏或页面手势拖动期间时保留抬升，交由 syncLift 在全部释放后回弹
+                if (!barLifted && !externalLifted) release()
             }
         }
     }

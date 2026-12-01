@@ -225,6 +225,7 @@ fun FloatingBottomBar(
     colors: FloatingBottomBarColors = FloatingBottomBarDefaults.colors(),
     directSelector: FloatingBottomBarDirectSelector? = null,
     sensorEnabled: Boolean = true,
+    isExternalPageDragging: () -> Boolean = { false },
     content: @Composable RowScope.() -> Unit,
 ) {
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
@@ -385,6 +386,15 @@ fun FloatingBottomBar(
         }
     }
 
+    // 页面手势拖动时复用与按住底栏拖动完全一致的玻璃抬升 / 弹性缩放动画状态机：
+    // 位移仍由 Pager 实时浮点位置驱动，这里只合并视觉抬升信号，且仅布尔跳变时驱动。
+    val externalPageDraggingState by rememberUpdatedState(isExternalPageDragging)
+    LaunchedEffect(dampedDragAnimation) {
+        snapshotFlow { externalPageDraggingState() }.collect { lifted ->
+            dampedDragAnimation.setExternalLifted(lifted)
+        }
+    }
+
     val interactiveHighlight =
         if (isLiquidGlassMode) {
             remember(animationScope, tabWidthPx, isLtr, gesturePosition) {
@@ -509,6 +519,7 @@ fun IosLiquidGlassNavigationBar(
     mode: FloatingBottomBarMode = if (isRuntimeShaderSupported() && backdrop != null) FloatingBottomBarMode.LiquidGlass else FloatingBottomBarMode.Blur,
     colors: FloatingBottomBarColors = FloatingBottomBarDefaults.colors(),
     sensorEnabled: Boolean = true,
+    isExternalPageDragging: () -> Boolean = { false },
     badge: (Int) -> (@Composable () -> Unit)? = { null },
 ) {
     if (items.isEmpty()) return
@@ -541,6 +552,7 @@ fun IosLiquidGlassNavigationBar(
                 colors = colors,
                 directSelector = directSelector,
                 sensorEnabled = sensorEnabled,
+                isExternalPageDragging = isExternalPageDragging,
                 modifier = Modifier.width(barWidth),
             ) {
                 items.forEachIndexed { index, item ->
