@@ -44,6 +44,7 @@ import androidx.compose.ui.res.integerArrayResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ehviewer.core.ui.component.LocalBackdrop
@@ -215,6 +216,71 @@ fun PreferenceHeader(
     )
 }
 
+/**
+ * 供 MIUIX GlassDropdownPreference 使用的起始图标槽：图标严格对齐标题第一行的垂直中心。
+ *
+ * 原生 GlassDropdownPreference 会把 startAction 与「标题 + 副标题」整列垂直居中，导致带副标题的下拉项
+ * 图标落在两行之间。这里复用 PreferenceTitleBlock 的测量思路：用 textMeasurer 测出标题首行真实高度
+ * 与整列（标题 + 副标题）总高度，让图标槽填满整列高度（顶部与标题顶部对齐），再把图标锁定在首行高度
+ * 的中心；无副标题时总高 == 首行高，等价于默认的垂直居中。
+ *
+ * 末尾追加 4.dp 水平补偿：原生 startAction→标题的默认间距小于普通项的 12.dp，补齐后下拉项的标题/
+ * 副标题左缘与同卡片 Switch / Arrow / Slider 项严丝合缝对齐。
+ */
+@Composable
+private fun PreferenceDropdownStartIcon(
+    icon: ImageVector,
+    title: String,
+    summary: String?,
+    enabled: Boolean,
+) {
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val titleStyle = MiuixTheme.textStyles.headline1
+    val summaryStyle = MiuixTheme.textStyles.body2
+    val metrics = remember(title, summary, titleStyle, summaryStyle, textMeasurer, density) {
+        val titleLayout = textMeasurer.measure(AnnotatedString(title), style = titleStyle)
+        val firstLineHeight = if (titleLayout.lineCount > 0) {
+            with(density) { (titleLayout.getLineBottom(0) - titleLayout.getLineTop(0)).toDp() }
+        } else {
+            22.dp
+        }
+        val titleHeight = with(density) { titleLayout.size.height.toDp() }
+        val summaryHeight = if (!summary.isNullOrEmpty()) {
+            with(density) {
+                textMeasurer.measure(AnnotatedString(summary), style = summaryStyle).size.height.toDp()
+            }
+        } else {
+            0.dp
+        }
+        firstLineHeight to titleHeight + summaryHeight
+    }
+    val firstLineHeight = metrics.first.coerceAtLeast(1.dp)
+    val totalHeight = metrics.second.coerceAtLeast(firstLineHeight)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier.size(width = 24.dp, height = totalHeight),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(24.dp)
+                    .height(firstLineHeight),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = if (enabled) activeAccentColor() else MiuixTheme.colorScheme.disabledOnSurface,
+                )
+            }
+        }
+        // 水平补偿：使 startAction 总占用宽度 + 原生间距 == 普通项图标槽(24.dp) + 12.dp
+        Spacer(modifier = Modifier.width(4.dp))
+    }
+}
+
 internal fun preferenceStartAction(
     icon: ImageVector?,
     enabled: Boolean = true,
@@ -222,7 +288,11 @@ internal fun preferenceStartAction(
     summary: String? = null,
 ): (@Composable () -> Unit)? = icon?.let { vector ->
     {
-        PreferenceStartIconSlot(icon = vector, iconSize = 22.dp, enabled = enabled)
+        if (title != null) {
+            PreferenceDropdownStartIcon(icon = vector, title = title, summary = summary, enabled = enabled)
+        } else {
+            PreferenceStartIconSlot(icon = vector, iconSize = 22.dp, enabled = enabled)
+        }
     }
 }
 
