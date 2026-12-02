@@ -260,7 +260,7 @@ fun DownloadCard(
                 Column {
                     GalleryListCardRating(rating = info.rating, modifier = Modifier.padding(vertical = 1.dp))
                     val categoryColor = EhUtils.getCategoryColor(info.category)
-                    val categoryTextColor = EhUtils.getCategoryTextColor(categoryColor)
+                    val categoryTextColor = EhUtils.getCategoryTextColor(info.category)
                     val categoryText = EhUtils.getCategoryLabel(info.category)
                     Row(
                         modifier = Modifier

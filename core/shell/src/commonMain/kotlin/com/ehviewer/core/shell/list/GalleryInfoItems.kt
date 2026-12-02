@@ -253,7 +253,7 @@ fun GalleryInfoGridItem(
 @Composable
 private fun CategoryChip(info: BaseGalleryInfo, status: GalleryItemStatus) {
     val categoryColor = GalleryItemVisuals.categoryColor(info.category, status.harmonizeColor)
-    val categoryTextColor = GalleryItemVisuals.categoryTextColor(categoryColor)
+    val categoryTextColor = GalleryItemVisuals.categoryTextColor(info.category)
     Row(
         modifier = Modifier
             .clip(SquircleShape(6.dp))
@@ -298,7 +298,7 @@ private fun CategoryBadge(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val shouldShowLanguage = showLanguage && info.simpleLanguage != null
-        val textColor = GalleryItemVisuals.categoryTextColor(categoryColor)
+        val textColor = GalleryItemVisuals.categoryTextColor(info.category)
         if (showPages && info.pages > 0) {
             val readProgress = if (showProgress) status.readProgress else 0
             Text(

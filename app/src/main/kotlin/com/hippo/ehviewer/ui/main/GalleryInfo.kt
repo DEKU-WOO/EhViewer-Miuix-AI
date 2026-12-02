@@ -199,7 +199,7 @@ fun GalleryInfoListItem(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val categoryColor = EhUtils.getCategoryColor(info.category)
-                val categoryTextColor = EhUtils.getCategoryTextColor(categoryColor)
+                val categoryTextColor = EhUtils.getCategoryTextColor(info.category)
                 val categoryText = EhUtils.getCategoryLabel(info.category)
                 Row(
                     modifier = Modifier
@@ -294,7 +294,7 @@ fun GalleryInfoGridItem(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val shouldShowLanguage = showLanguage && info.simpleLanguage != null
-            val textColor = EhUtils.getCategoryTextColor(categoryColor)
+            val textColor = EhUtils.getCategoryTextColor(info.category)
             if (showPages && info.gid > 0L) {
                 val displayPages = if (info.pages > 1) info.pages else 1
                 val readProgress = if (showProgress) {

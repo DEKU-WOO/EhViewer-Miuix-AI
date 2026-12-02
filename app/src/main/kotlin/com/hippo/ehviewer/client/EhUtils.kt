@@ -25,7 +25,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.net.toUri
 import arrow.core.memoize
@@ -43,9 +42,7 @@ import com.hippo.ehviewer.util.addTextToClipboard
 import com.materialkolor.hct.Hct
 import com.materialkolor.ktx.from
 import com.materialkolor.ktx.toColor
-import com.materialkolor.utils.ColorUtils.lstarFromArgb
 import splitties.systemservices.downloadManager
-import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 object EhUtils {
@@ -147,10 +144,9 @@ object EhUtils {
 
     @ReadOnlyComposable
     @Composable
-    fun getCategoryTextColor(color: Color) = if ((MiuixTheme.colorScheme.surface.luminance() < 0.5f) == lstarFromArgb(color.toArgb()) > 70) {
-        MiuixTheme.colorScheme.surface
-    } else {
-        MiuixLocalContentColor.current
+    fun getCategoryTextColor(category: Int): Color {
+        val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+        return GalleryItemVisuals.morandiBadgeTextColor(category, isDark)
     }
 
     val favoriteIconColor = Color(0xffff3040)
