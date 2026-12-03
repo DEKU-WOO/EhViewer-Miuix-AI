@@ -1,6 +1,5 @@
 package com.hippo.ehviewer.ui.main
 
-import android.widget.Toast
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,13 +25,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -56,9 +55,14 @@ import com.hippo.ehviewer.Settings
 import com.hippo.ehviewer.client.AiEnqueueResult
 import com.hippo.ehviewer.client.AiTranslationManager
 import com.hippo.ehviewer.client.EhUtils
+import com.hippo.ehviewer.ui.LocalSnackBarHostState
+import com.hippo.ehviewer.ui.destinations.AiTranslationScreenDestination
+import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
@@ -337,6 +341,7 @@ class GalleryDetailTitleState(
  * - 点击标题可手动入队翻译，已翻译后再次点击可在原文与译文之间切换显示。
  */
 @Composable
+context(_: DestinationsNavigator)
 fun rememberGalleryDetailTitleState(gid: Long, original: String): GalleryDetailTitleState {
     val enabled by remember { Settings.aiTranslationEnabled.valueFlow() }
         .collectAsState(initial = Settings.aiTranslationEnabled.value)
@@ -351,7 +356,18 @@ fun rememberGalleryDetailTitleState(gid: Long, original: String): GalleryDetailT
         ?.takeIf { it.isNotBlank() && it != original }
     var showTranslated by remember(gid) { mutableStateOf(true) }
     var reportFailure by remember(gid) { mutableStateOf(false) }
-    val context = LocalContext.current
+    val snackbarState = LocalSnackBarHostState.current
+    val scope = rememberCoroutineScope()
+    val goSettings = stringResource(R.string.open_settings)
+
+    // 未配置 API 方案时附带「去设置」动作，点击直接跳转 AI 翻译设置页
+    fun showAiError(message: String) {
+        scope.launch {
+            val hasSettings = message.contains("未配置")
+            val result = snackbarState.showSnackbar(message, if (hasSettings) goSettings else null, true)
+            if (result == SnackbarResult.ActionPerformed) navigate(AiTranslationScreenDestination)
+        }
+    }
 
     // 仅入队，不在此处等待网络结果，避免页面销毁时取消正在进行的翻译
     LaunchedEffect(gid, enabled, triggerMode, original) {
@@ -366,7 +382,7 @@ fun rememberGalleryDetailTitleState(gid: Long, original: String): GalleryDetailT
             .collect { failure ->
                 if (reportFailure) {
                     reportFailure = false
-                    Toast.makeText(context, failure.message, Toast.LENGTH_LONG).show()
+                    showAiError(failure.message)
                 }
             }
     }
@@ -379,10 +395,8 @@ fun rememberGalleryDetailTitleState(gid: Long, original: String): GalleryDetailT
                 showTranslated = !showTranslated
             } else {
                 when (val result = AiTranslationManager.enqueueTranslation(gid, original)) {
-                    is AiEnqueueResult.Rejected ->
-                        Toast.makeText(context, result.message, Toast.LENGTH_SHORT).show()
-                    AiEnqueueResult.AlreadyChinese ->
-                        Toast.makeText(context, "标题已是中文，无需翻译", Toast.LENGTH_SHORT).show()
+                    is AiEnqueueResult.Rejected -> showAiError(result.message)
+                    AiEnqueueResult.AlreadyChinese -> showAiError("标题已是中文，无需翻译")
                     AiEnqueueResult.Queued, AiEnqueueResult.AlreadyQueued -> reportFailure = true
                 }
             }

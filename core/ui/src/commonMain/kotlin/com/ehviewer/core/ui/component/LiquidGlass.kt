@@ -389,15 +389,21 @@ fun Modifier.liquidGlass(
     } else {
         LiquidGlassHighlightLight
     }
+    // 像素换算只随密度与参数变化，缓存后避免每次重组重复计算
+    val density = LocalDensity.current
+    val edgePaddingPx = remember(density) { with(density) { 40.dp.toPx() } }
+    val blurRadiusPx = remember(density, blurRadius) { with(density) { blurRadius.toPx() } }
+    val lensHeightPx = remember(density) { with(density) { 16.dp.toPx() } }
+    val lensAmountPx = remember(density) { with(density) { 20.dp.toPx() } }
     return if (backdrop != null && isRuntimeShaderSupported()) {
         this.drawBackdrop(
             backdrop = backdrop,
             shape = { shape },
             effects = {
-                padding = maxOf(padding, 40.dp.toPx())
+                padding = maxOf(padding, edgePaddingPx)
                 vibrancy()
-                blur(blurRadius.toPx(), blurRadius.toPx())
-                lens(16.dp.toPx(), 20.dp.toPx())
+                blur(blurRadiusPx, blurRadiusPx)
+                lens(lensHeightPx, lensAmountPx)
             },
             onDrawSurface = {
                 drawRect(resolvedTint.copy(alpha = tintAlpha))
@@ -453,8 +459,11 @@ fun LiquidGlass(
     }
 
     val density = LocalDensity.current
-    val blurRadiusPx = with(density) { blurRadius.toPx() }
-    val refractionAmountPx = blurRadiusPx * refractionRatio.coerceIn(0.08f, 0.15f)
+    val blurRadiusPx = remember(density, blurRadius) { with(density) { blurRadius.toPx() } }
+    val refractionAmountPx = remember(density, blurRadiusPx, refractionRatio) {
+        blurRadiusPx * refractionRatio.coerceIn(0.08f, 0.15f)
+    }
+    val edgePaddingPx = remember(density) { with(density) { 40.dp.toPx() } }
 
     Box(
         modifier = modifier
@@ -472,7 +481,7 @@ fun LiquidGlass(
                 backdrop = backdrop,
                 shape = { shape },
                 effects = {
-                    padding = maxOf(padding, 40.dp.toPx())
+                    padding = maxOf(padding, edgePaddingPx)
                     vibrancy()
                     blur(blurRadiusPx, blurRadiusPx)
                     lens(

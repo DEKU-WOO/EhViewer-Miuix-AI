@@ -119,6 +119,26 @@ object AiTranslationManager {
     /** 连续 2 个以上拉丁字母视为英文单词主体。 */
     private val LATIN_WORD_PATTERN = Regex("[A-Za-z]{2,}")
 
+    /** URL 查询串中的 key=...，用于清理异常 message 里可能回显的完整请求 URL。 */
+    private val URL_KEY_PATTERN = Regex("[?&]key=[^&\\s]+", RegexOption.IGNORE_CASE)
+
+    /**
+     * 错误文案脱敏：过滤 URL 查询参数 `key=...`，并抹掉所有已配置方案里的明文 API Key。
+     *
+     * Ktor 的 ClientRequestException.message 会携带完整请求 URL，历史版本又把 Gemini Key 拼在
+     * 查询串里；虽然现已改为请求头传输，异常文案仍可能回显 credential。所有对外展示或返回的
+     * 错误文案统一经由此函数处理。
+     */
+    private fun sanitizeErrorMessage(message: String): String {
+        val withoutQueryKey = URL_KEY_PATTERN.replace(message) { match ->
+            "${match.value.first()}key=***"
+        }
+        return AiProfileStore.profiles()
+            .map { it.apiKey.trim() }
+            .filter { it.length >= 4 } // 过短的 Key 不做替换，避免误伤正文里的普通字符
+            .fold(withoutQueryKey) { acc, key -> acc.replace(key, "***") }
+    }
+
     /** 简体中文独有的常用字，用于判断汉字主体是否已是简体中文。 */
     private val SIMPLIFIED_ONLY_CHARS = buildSet {
         "们这说东车时过对开关电话语实际发现见观爱亲为从众义务欢乐书买卖张机场马鸟鱼龙头风飞汉译图组档压级丝术纯洁线织统还进运达选标样计让认识论讲讨应该种类别网络视频转换复载记忆简"
@@ -233,11 +253,13 @@ object AiTranslationManager {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: AiRequestException) {
-                    lastError = e.message ?: "未知错误"
+                    lastError = sanitizeErrorMessage(e.message ?: "未知错误")
                     // 当前方案 Key 失效/请求被拒/内容被拦截：剩余模型不再尝试，顺延下一个方案
                     if (e.shouldRotateProfile) break
                 } catch (e: Exception) {
-                    lastError = e.message?.takeIf { it.isNotBlank() } ?: (e::class.simpleName ?: "未知错误")
+                    lastError = sanitizeErrorMessage(
+                        e.message?.takeIf { it.isNotBlank() } ?: (e::class.simpleName ?: "未知错误"),
+                    )
                 }
             }
         }
@@ -299,11 +321,13 @@ object AiTranslationManager {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: AiRequestException) {
-                    lastError = e.message ?: "未知错误"
+                    lastError = sanitizeErrorMessage(e.message ?: "未知错误")
                     // Key 失效/欠费/风控/内容拦截：本方案剩余模型不必再试，直接顺延下一个方案
                     if (e.shouldRotateProfile) continue@profileLoop
                 } catch (e: Exception) {
-                    lastError = e.message?.takeIf { it.isNotBlank() } ?: (e::class.simpleName ?: "未知错误")
+                    lastError = sanitizeErrorMessage(
+                        e.message?.takeIf { it.isNotBlank() } ?: (e::class.simpleName ?: "未知错误"),
+                    )
                     // 请求超时等网络异常同样视为当前模型不可用，换下一个模型
                 }
             }
@@ -333,7 +357,8 @@ object AiTranslationManager {
 
     private fun failTask(task: TranslationTask, message: String) {
         inFlightSet.remove(task.gid)
-        _failures.tryEmit(AiTranslationFailure(task.gid, message))
+        // 最后一道防线：任何流向 UI 的失败文案都先脱敏，杜绝 Key 经 snackbar 泄露
+        _failures.tryEmit(AiTranslationFailure(task.gid, sanitizeErrorMessage(message)))
     }
 
     /** 单套候选配置：接口地址、Key、按优先级排序的模型列表与当前尝试的模型。 */
@@ -394,11 +419,11 @@ object AiTranslationManager {
             if (response.status.isSuccess()) {
                 AiConnectionTestResult.Success(System.currentTimeMillis() - start)
             } else {
-                AiConnectionTestResult.Failure("HTTP ${response.status.value}：${body.take(200)}")
+                AiConnectionTestResult.Failure(sanitizeErrorMessage("HTTP ${response.status.value}：${body.take(200)}"))
             }
         } catch (e: Exception) {
             val reason = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
-            AiConnectionTestResult.Failure(reason)
+            AiConnectionTestResult.Failure(sanitizeErrorMessage(reason))
         }
     }
 
@@ -533,10 +558,11 @@ object AiTranslationManager {
     ): HttpResponse {
         val targetModel = model.ifBlank { "gemini-1.5-flash" }
         // 兼容形如 https://generativelanguage.googleapis.com/v1beta 或带模型的完整 URL
+        // Key 改走 x-goog-api-key 请求头，避免出现在 URL 里被异常 message 回显
         val endpoint = if (apiUrl.contains("/models/")) {
-            "$apiUrl:generateContent?key=$apiKey"
+            "$apiUrl:generateContent"
         } else {
-            "$apiUrl/models/$targetModel:generateContent?key=$apiKey"
+            "$apiUrl/models/$targetModel:generateContent"
         }
         val systemField = systemPrompt?.let {
             """
@@ -561,6 +587,7 @@ object AiTranslationManager {
 
         return httpClient.post(endpoint) {
             contentType(ContentType.Application.Json)
+            header("x-goog-api-key", apiKey)
             // 共享 ktorClient 的全局请求超时仅 10s，翻译请求单独放宽
             timeout { requestTimeoutMillis = 30_000 }
             setBody(requestBody)

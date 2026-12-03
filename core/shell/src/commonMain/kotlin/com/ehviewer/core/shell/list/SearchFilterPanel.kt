@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ehviewer.core.ui.component.DropdownFilterChip
 import com.ehviewer.core.ui.component.LiquidGlassSurface
+import com.ehviewer.core.ui.util.readableWidth
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -188,6 +189,8 @@ fun SearchFilterPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            // 宽屏下收敛到可读宽度，避免 7 行胶囊被过度拉伸；窄屏无 contentMaxWidth 时不生效
+            .readableWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(FilterRowVerticalGap),
     ) {

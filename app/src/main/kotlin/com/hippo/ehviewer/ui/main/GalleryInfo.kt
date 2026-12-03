@@ -1,6 +1,5 @@
 package com.hippo.ehviewer.ui.main
 
-import android.widget.Toast
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,13 +24,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.ehviewer.core.i18n.R
 import com.ehviewer.core.model.GalleryInfo
 import com.ehviewer.core.model.GalleryInfo.Companion.NOT_FAVORITED
 import com.ehviewer.core.ui.component.CrystalCard
@@ -55,10 +56,15 @@ import com.hippo.ehviewer.client.AiEnqueueResult
 import com.hippo.ehviewer.client.AiTranslationManager
 import com.hippo.ehviewer.client.EhUtils
 import com.hippo.ehviewer.download.DownloadManager
+import com.hippo.ehviewer.ui.LocalSnackBarHostState
+import com.hippo.ehviewer.ui.destinations.AiTranslationScreenDestination
 import com.hippo.ehviewer.util.FavouriteStatusRouter
+import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Download
@@ -66,7 +72,7 @@ import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-context(_: SharedTransitionScope, _: TransitionsVisibilityScope)
+context(_: SharedTransitionScope, _: TransitionsVisibilityScope, _: DestinationsNavigator)
 fun GalleryInfoListItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -94,6 +100,7 @@ fun GalleryInfoListItem(
                 info = info,
                 maxLines = 2,
                 style = galleryListCardTitleStyle(),
+                onOpenAiSettings = { navigate(AiTranslationScreenDestination) },
             )
             // 标题区与下方元信息区保持清晰分层间距
             Spacer(modifier = Modifier.height(6.dp))
@@ -341,7 +348,7 @@ fun GalleryInfoGridItem(
  *   译写入库后由数据库 Flow 驱动本组件重组显示，因此快速滑动也不会漏翻；
  * - 手动模式：点击标题入队翻译；
  * - 已翻译后再次点击可在原文与译文之间切换显示；
- * - 翻译失败时：自动模式保持原标题静默，手动触发会 Toast 出具体原因。
+ * - 翻译失败时：自动模式保持原标题静默，手动触发统一走全局玻璃 Snackbar 提示原因。
  */
 @Composable
 fun GalleryTitleText(
@@ -349,6 +356,7 @@ fun GalleryTitleText(
     style: TextStyle,
     maxLines: Int,
     modifier: Modifier = Modifier,
+    onOpenAiSettings: (() -> Unit)? = null,
 ) {
     val enabled by remember { Settings.aiTranslationEnabled.valueFlow() }
         .collectAsState(initial = Settings.aiTranslationEnabled.value)
@@ -364,7 +372,18 @@ fun GalleryTitleText(
         ?.takeIf { it.isNotBlank() && it != original }
     var showTranslated by remember(info.gid) { mutableStateOf(true) }
     var reportFailure by remember(info.gid) { mutableStateOf(false) }
-    val context = LocalContext.current
+    val snackbarState = LocalSnackBarHostState.current
+    val scope = rememberCoroutineScope()
+    val goSettings = stringResource(R.string.open_settings)
+
+    // 未配置 API 方案时附带「去设置」动作，点击直接跳转 AI 翻译设置页
+    fun showAiError(message: String) {
+        scope.launch {
+            val hasSettings = onOpenAiSettings != null && message.contains("未配置")
+            val result = snackbarState.showSnackbar(message, if (hasSettings) goSettings else null, true)
+            if (result == SnackbarResult.ActionPerformed) onOpenAiSettings?.invoke()
+        }
+    }
 
     // 仅当所在页面真正处于可见视口内才轻量入队，严禁离屏预组合页触发 AI 翻译导致 429 限流
     val isPageVisible = LocalIsPageVisible.current
@@ -374,19 +393,19 @@ fun GalleryTitleText(
         }
     }
 
-    // 只在用户手动触发时提示失败原因，自动模式保持静默，避免快速滑动时刷屏 Toast
+    // 只在用户手动触发时提示失败原因，自动模式保持静默，避免快速滑动时刷屏 Snackbar
     LaunchedEffect(info.gid) {
         AiTranslationManager.failures
             .filter { it.gid == info.gid }
             .collect { failure ->
                 if (reportFailure) {
                     reportFailure = false
-                    Toast.makeText(context, failure.message, Toast.LENGTH_LONG).show()
+                    showAiError(failure.message)
                 }
             }
     }
 
-    // 手动模式下点击标题即翻译（失败会 Toast）；自动模式不拦截点击，避免影响卡片本身的跳转
+    // 手动模式下点击标题即翻译（失败走 Snackbar）；自动模式不拦截点击，避免影响卡片本身的跳转
     val interceptClick = enabled && (translated != null || triggerMode != AI_TRANSLATION_MODE_AUTO)
     Text(
         text = if (showTranslated) translated ?: original else original,
@@ -399,10 +418,8 @@ fun GalleryTitleText(
                     showTranslated = !showTranslated
                 } else {
                     when (val result = AiTranslationManager.enqueueTranslation(info.gid, original)) {
-                        is AiEnqueueResult.Rejected ->
-                            Toast.makeText(context, result.message, Toast.LENGTH_SHORT).show()
-                        AiEnqueueResult.AlreadyChinese ->
-                            Toast.makeText(context, "标题已是中文，无需翻译", Toast.LENGTH_SHORT).show()
+                        is AiEnqueueResult.Rejected -> showAiError(result.message)
+                        AiEnqueueResult.AlreadyChinese -> showAiError("标题已是中文，无需翻译")
                         AiEnqueueResult.Queued, AiEnqueueResult.AlreadyQueued -> reportFailure = true
                     }
                 }
