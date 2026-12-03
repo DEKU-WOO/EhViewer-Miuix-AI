@@ -341,7 +341,7 @@ class GalleryDetailTitleState(
  * - 点击标题可手动入队翻译，已翻译后再次点击可在原文与译文之间切换显示。
  */
 @Composable
-context(_: DestinationsNavigator)
+context(navigator: DestinationsNavigator)
 fun rememberGalleryDetailTitleState(gid: Long, original: String): GalleryDetailTitleState {
     val enabled by remember { Settings.aiTranslationEnabled.valueFlow() }
         .collectAsState(initial = Settings.aiTranslationEnabled.value)
@@ -365,7 +365,7 @@ fun rememberGalleryDetailTitleState(gid: Long, original: String): GalleryDetailT
         scope.launch {
             val hasSettings = message.contains("未配置")
             val result = snackbarState.showSnackbar(message, if (hasSettings) goSettings else null, true)
-            if (result == SnackbarResult.ActionPerformed) navigate(AiTranslationScreenDestination)
+            if (result == SnackbarResult.ActionPerformed) navigator.navigate(AiTranslationScreenDestination)
         }
     }
 

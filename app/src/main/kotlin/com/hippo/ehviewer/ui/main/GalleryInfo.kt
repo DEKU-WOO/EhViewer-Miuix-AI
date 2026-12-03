@@ -72,7 +72,7 @@ import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-context(_: SharedTransitionScope, _: TransitionsVisibilityScope, _: DestinationsNavigator)
+context(_: SharedTransitionScope, _: TransitionsVisibilityScope, navigator: DestinationsNavigator)
 fun GalleryInfoListItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -100,7 +100,7 @@ fun GalleryInfoListItem(
                 info = info,
                 maxLines = 2,
                 style = galleryListCardTitleStyle(),
-                onOpenAiSettings = { navigate(AiTranslationScreenDestination) },
+                onOpenAiSettings = { navigator.navigate(AiTranslationScreenDestination) },
             )
             // 标题区与下方元信息区保持清晰分层间距
             Spacer(modifier = Modifier.height(6.dp))
