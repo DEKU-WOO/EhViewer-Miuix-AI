@@ -58,11 +58,11 @@ import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.util.concurrent.locks.ReentrantReadWriteLock
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import kotlin.concurrent.read
-import kotlin.concurrent.write
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okio.Path
 import okio.Path.Companion.toOkioPath
 import splitties.init.appCtx
@@ -76,15 +76,16 @@ class SpiderDen(val info: GalleryInfo) {
     private val saveAsCbz = Settings.saveAsCbz.value
     private val archiveName = "$gid.cbz"
 
-    private val lock = ReentrantReadWriteLock()
+    private val fileCacheMutex = Mutex()
 
     // Search in both directories to maintain compatibility
-    private val fileCache = mutableMapOf<String, Path>()
+    private val fileCache = ConcurrentHashMap<String, Path>()
+    @Volatile
     private var fileCacheInitialized = false
 
     private fun ensureFileCacheInitialized() {
         if (!fileCacheInitialized) {
-            lock.write {
+            synchronized(fileCache) {
                 if (!fileCacheInitialized) {
                     listOfNotNull(tempDownloadDir, downloadDir).forEach { dir ->
                         runCatching { dir.list() }.getOrNull()?.forEach { path ->
@@ -97,14 +98,18 @@ class SpiderDen(val info: GalleryInfo) {
         }
     }
 
-    private fun reloadFileCache() = lock.write {
-        fileCache.clear()
+    private suspend fun reloadFileCache() = fileCacheMutex.withLock {
+        val fresh = HashMap<String, Path>()
         listOfNotNull(tempDownloadDir, downloadDir).forEach { dir ->
             runCatching { dir.list() }.getOrNull()?.forEach { path ->
-                fileCache[path.name] = path
+                fresh[path.name] = path
             }
         }
-        fileCacheInitialized = true
+        synchronized(fileCache) {
+            fileCache.clear()
+            fileCache.putAll(fresh)
+            fileCacheInitialized = true
+        }
     }
 
     private val imageDir
@@ -139,10 +144,8 @@ class SpiderDen(val info: GalleryInfo) {
 
     private fun findImageFile(index: Int, temp: Boolean = false): Path? {
         ensureFileCacheInitialized()
-        return lock.read {
-            val head = perFilename(index)
-            fileCache.entries.firstOrNull { (name) -> name.startsWith(head) && temp == name.endsWith(TEMP_SUFFIX) }?.value
-        }
+        val head = perFilename(index)
+        return fileCache.entries.firstOrNull { (name) -> name.startsWith(head) && temp == name.endsWith(TEMP_SUFFIX) }?.value
     }
 
     private fun containInDownloadDir(index: Int): Boolean = findImageFile(index) != null
@@ -180,7 +183,7 @@ class SpiderDen(val info: GalleryInfo) {
 
     private fun removeTempFile(index: Int) = findImageFile(index, temp = true)?.let { file ->
         file.delete()
-        lock.write { fileCache.remove(file.name) }
+        fileCache.remove(file.name)
     }
 
     fun removeIntermediateFiles(index: Int) {
@@ -192,9 +195,9 @@ class SpiderDen(val info: GalleryInfo) {
         repeat(info.pages, ::removeFromCache)
     }
 
-    private fun Path.findDownloadFileForIndex(index: Int, extension: String) = with(lock) {
+    private fun Path.findDownloadFileForIndex(index: Int, extension: String): Path {
         val name = perFilename(index, extension)
-        read { fileCache[name] } ?: resolve(name).also { write { fileCache[name] = it } }
+        return fileCache[name] ?: resolve(name).also { fileCache[name] = it }
     }
 
     suspend fun makeHttpCallAndSaveImage(
@@ -219,9 +222,9 @@ class SpiderDen(val info: GalleryInfo) {
             fops(tempFile)
             val file = resolve(tempFile.name.removeSuffix(TEMP_SUFFIX))
             file.delete()
-            lock.write { fileCache.remove(file.name) }
+            fileCacheMutex.withLock { fileCache.remove(file.name) }
             tempFile moveTo file
-            lock.write {
+            fileCacheMutex.withLock {
                 fileCache.remove(tempFile.name)
                 fileCache[file.name] = file
             }

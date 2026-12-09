@@ -17,8 +17,6 @@ import com.hippo.ehviewer.util.detectAds
 import com.hippo.ehviewer.util.displayString
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.atomics.AtomicInt
-import kotlin.concurrent.read
-import kotlin.concurrent.write
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -68,6 +66,30 @@ abstract class PageLoader(val scope: CoroutineScope, val info: GalleryInfo?, sta
 
     private val lock = ReentrantReadWriteLock()
 
+    private inline fun <T> withReadLock(action: () -> T): T {
+        val readLock = lock.readLock()
+        readLock.lock()
+        return try {
+            action()
+        } finally {
+            if (lock.readHoldCount > 0) {
+                readLock.unlock()
+            }
+        }
+    }
+
+    private inline fun <T> withWriteLock(action: () -> T): T {
+        val writeLock = lock.writeLock()
+        writeLock.lock()
+        return try {
+            action()
+        } finally {
+            if (writeLock.isHeldByCurrentThread) {
+                writeLock.unlock()
+            }
+        }
+    }
+
     val pages = (0 until size).map { Page(it) }
 
     private val prefetchPageCount = Settings.preloadImage.value
@@ -77,7 +99,7 @@ abstract class PageLoader(val scope: CoroutineScope, val info: GalleryInfo?, sta
             jobs.forEach { _, job -> job.cancel() }
             jobs.clear()
         }
-        lock.write { cache.evictAll() }
+        withWriteLock { cache.evictAll() }
         pages.forEach(Page::reset)
     }
 
@@ -85,7 +107,7 @@ abstract class PageLoader(val scope: CoroutineScope, val info: GalleryInfo?, sta
 
     fun retryPage(index: Int, orgImg: Boolean = false) {
         notifyPageWait(index)
-        lock.write { cache.remove(index) }
+        withWriteLock { cache.remove(index) }
         onRequest(index, true, orgImg)
     }
 
@@ -107,7 +129,7 @@ abstract class PageLoader(val scope: CoroutineScope, val info: GalleryInfo?, sta
     }
 
     fun notifyPageSucceed(index: Int, image: Image, replaceCache: Boolean = true) {
-        if (replaceCache) lock.write { cache[index] = image }
+        if (replaceCache) withWriteLock { cache[index] = image }
         pages[index].statusFlow.update { if (image.hasQrCode) PageStatus.Blocked(image) else PageStatus.Ready(image) }
     }
 
@@ -120,7 +142,7 @@ abstract class PageLoader(val scope: CoroutineScope, val info: GalleryInfo?, sta
             jobs.forEach { _, job -> job.cancel() }
             jobs.clear()
         }
-        lock.write { cache.evictAll() }
+        withWriteLock { cache.evictAll() }
         info?.run {
             progressScope.launch {
                 EhDB.putReadProgress(gid, startPage)
@@ -157,7 +179,7 @@ abstract class PageLoader(val scope: CoroutineScope, val info: GalleryInfo?, sta
             index - 1 downTo (index - prefetchPageCount).coerceAtLeast(0)
         }
         prevIndex.store(index)
-        val image = lock.read { cache[index] }
+        val image = withReadLock { cache[index] }
         if (image != null) {
             notifyPageSucceed(index, image, false)
         } else {
@@ -185,7 +207,7 @@ abstract class PageLoader(val scope: CoroutineScope, val info: GalleryInfo?, sta
         val targets = calculatePreDecodeRange(currentIndex, windowSize = 2, totalPages = size)
         targets.forEach { targetIndex ->
             if (isSourceAvailable(targetIndex)) {
-                val cached = lock.read { cache[targetIndex] }
+                val cached = withReadLock { cache[targetIndex] }
                 if (cached == null && pages[targetIndex].status is PageStatus.Queued) {
                     notifySourceReady(targetIndex)
                 }
@@ -196,7 +218,7 @@ abstract class PageLoader(val scope: CoroutineScope, val info: GalleryInfo?, sta
     fun notifyPageFinished(index: Int) {
         val current = prevIndex.load()
         if (isWithinPreDecodeWindow(index, current, windowSize = 2)) {
-            val cached = lock.read { cache[index] }
+            val cached = withReadLock { cache[index] }
             if (cached == null && pages[index].status is PageStatus.Queued) {
                 notifySourceReady(index)
             }
