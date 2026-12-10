@@ -43,11 +43,13 @@ import com.ehviewer.core.model.BaseGalleryInfo
 import com.ehviewer.core.ui.component.SelectionAction
 import com.ehviewer.core.ui.component.SelectionActionBar
 import com.ehviewer.core.ui.component.SelectionTopBar
+import com.ehviewer.core.ui.component.TabletSelectionBottomBar
 import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.icons.EhIcons
 import com.ehviewer.core.ui.icons.filled.MenuBook
 import com.ehviewer.core.ui.util.LocalIsPageVisible
+import com.ehviewer.core.ui.util.LocalWindowLayout
 import com.ehviewer.core.ui.util.TransitionsVisibilityScope
 import com.ehviewer.core.ui.util.takeAndClear
 import com.ehviewer.core.ui.util.thenIf
@@ -70,6 +72,10 @@ import com.hippo.ehviewer.ui.main.GalleryList
 import com.hippo.ehviewer.ui.main.MainTabsViewModel
 import com.hippo.ehviewer.ui.main.SelectableGalleryItem
 import com.hippo.ehviewer.ui.startDownload
+import com.hippo.ehviewer.ui.tablet.RegisterTabletDockSpec
+import com.hippo.ehviewer.ui.tablet.TabletDockController
+import com.hippo.ehviewer.ui.tablet.TabletPageDockSpec
+import com.hippo.ehviewer.ui.tablet.isTabletLayout
 import com.hippo.ehviewer.ui.tools.DialogState
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
 import com.hippo.ehviewer.ui.tools.awaitSelectItem
@@ -215,6 +221,28 @@ fun FavoritesTabContent(
     BackHandler(enabled = isPageVisible && selectMode) { checkedInfoMap.clear() }
     DrawerHandle(isPageVisible && !selectMode && !searchBarExpanded)
 
+    val isTablet = LocalWindowLayout.current.isTabletLayout
+    LaunchedEffect(isTablet, selectMode) {
+        if (isTablet && selectMode) {
+            TabletDockController.dismissAll()
+        }
+    }
+    if (isTablet) {
+        RegisterTabletDockSpec(
+            visible = isPageVisible,
+            spec = TabletPageDockSpec(
+                ownerKey = ownerKey,
+                hasSearch = true,
+                searchExpanded = searchBarExpanded,
+                onSetSearchExpanded = {
+                    searchBarExpanded = it
+                    if (it) checkedInfoMap.clear()
+                },
+                moreMenuEntries = listOf(DropdownEntry(items = favItems)),
+            ),
+        )
+    }
+
     Box(Modifier.fillMaxSize()) {
         SearchBarScreen(
             onApplySearch = { refresh(FavListUrlBuilder(urlBuilder.favCat, it)) },
@@ -344,18 +372,87 @@ fun FavoritesTabContent(
             )
         }
 
-        if (selectMode) {
+        val onToggleSelectAll = {
+            if (allSelected) {
+                checkedInfoMap.clear()
+            } else {
+                checkedInfoMap.putAll(loadedItems.associateBy { it.gid })
+            }
+        }
+        val selectionActions = listOf(
+            SelectionAction(
+                icon = EhIcons.Default.MenuBook,
+                label = stringResource(R.string.read),
+                enabled = checkedInfoMap.size == 1,
+            ) {
+                val info = checkedInfoMap.values.firstOrNull()
+                if (info != null) {
+                    checkedInfoMap.clear()
+                    navigate(info.asDst())
+                }
+            },
+            SelectionAction(icon = MiuixIcons.Download, label = stringResource(R.string.download)) {
+                val info = checkedInfoMap.takeAndClear()
+                if (info.isNotEmpty()) {
+                    launch { runSwallowingWithUI { startDownload(false, *info.toTypedArray()) } }
+                }
+            },
+            SelectionAction(icon = MiuixIcons.MoveFile, label = stringResource(R.string.download_move_dialog_title)) {
+                launch {
+                    val items = buildList {
+                        add(localFavName)
+                        if (hasSignedIn) {
+                            addAll(Settings.favCat)
+                        }
+                    }
+                    val index = awaitSelectItem(items, R.string.move_favorites_dialog_title)
+                    val srcCat = urlBuilder.favCat
+                    val dstCat = if (index == 0) FavListUrlBuilder.FAV_CAT_LOCAL else index - 1
+                    val info = checkedInfoMap.takeAndClear()
+                    if (srcCat != dstCat) {
+                        runSwallowingWithUI {
+                            if (srcCat == FavListUrlBuilder.FAV_CAT_LOCAL) {
+                                val galleryList = info.map { it.gid to it.token }
+                                EhEngine.addFavorites(galleryList, dstCat)
+                                EhDB.removeLocalFavorites(info)
+                            } else if (dstCat == FavListUrlBuilder.FAV_CAT_LOCAL) {
+                                EhDB.putLocalFavorites(info)
+                            } else {
+                                val gidArray = info.mapToLongArray(BaseGalleryInfo::gid)
+                                EhEngine.modifyFavorites(gidArray, srcCat, dstCat)
+                            }
+                        }
+                        session.markExplicitNetworkRefresh()
+                        data.refresh()
+                    }
+                }
+            },
+            SelectionAction(icon = MiuixIcons.Delete, label = stringResource(R.string.delete)) {
+                launch {
+                    val info = checkedInfoMap.takeAndClear()
+                    awaitConfirmationOrCancel(title = R.string.delete_favorites_dialog_title) {
+                        Text(text = stringResource(R.string.delete_favorites_dialog_message, info.size))
+                    }
+                    val srcCat = urlBuilder.favCat
+                    runSwallowingWithUI {
+                        if (srcCat == FavListUrlBuilder.FAV_CAT_LOCAL) {
+                            EhDB.removeLocalFavorites(info)
+                        } else {
+                            val delList = info.mapToLongArray(BaseGalleryInfo::gid)
+                            EhEngine.modifyFavorites(delList, srcCat, -1)
+                        }
+                    }
+                    session.markExplicitNetworkRefresh()
+                    data.refresh()
+                }
+            },
+        )
+        if (!isTablet && selectMode) {
             SelectionTopBar(
                 selectedCount = checkedInfoMap.size,
                 allSelected = allSelected,
                 onExit = { checkedInfoMap.clear() },
-                onToggleSelectAll = {
-                    if (allSelected) {
-                        checkedInfoMap.clear()
-                    } else {
-                        checkedInfoMap.putAll(loadedItems.associateBy { it.gid })
-                    }
-                },
+                onToggleSelectAll = onToggleSelectAll,
                 countText = "已选择 ${checkedInfoMap.size} 项",
                 backdrop = backdrop,
                 modifier = Modifier
@@ -381,78 +478,24 @@ fun FavoritesTabContent(
                 enter = slideInVertically { it / 2 } + fadeIn(),
                 exit = slideOutVertically { it / 2 } + fadeOut(),
             ) {
-                SelectionActionBar(
-                    actions = listOf(
-                        SelectionAction(
-                            icon = EhIcons.Default.MenuBook,
-                            label = stringResource(R.string.read),
-                            enabled = checkedInfoMap.size == 1,
-                        ) {
-                            val info = checkedInfoMap.values.firstOrNull()
-                            if (info != null) {
-                                checkedInfoMap.clear()
-                                navigate(info.asDst())
-                            }
-                        },
-                        SelectionAction(icon = MiuixIcons.Download, label = stringResource(R.string.download)) {
-                            val info = checkedInfoMap.takeAndClear()
-                            if (info.isNotEmpty()) {
-                                launch { runSwallowingWithUI { startDownload(false, *info.toTypedArray()) } }
-                            }
-                        },
-                        SelectionAction(icon = MiuixIcons.MoveFile, label = stringResource(R.string.download_move_dialog_title)) {
-                            launch {
-                                val items = buildList {
-                                    add(localFavName)
-                                    if (hasSignedIn) {
-                                        addAll(Settings.favCat)
-                                    }
-                                }
-                                val index = awaitSelectItem(items, R.string.move_favorites_dialog_title)
-                                val srcCat = urlBuilder.favCat
-                                val dstCat = if (index == 0) FavListUrlBuilder.FAV_CAT_LOCAL else index - 1
-                                val info = checkedInfoMap.takeAndClear()
-                                if (srcCat != dstCat) {
-                                    runSwallowingWithUI {
-                                        if (srcCat == FavListUrlBuilder.FAV_CAT_LOCAL) {
-                                            val galleryList = info.map { it.gid to it.token }
-                                            EhEngine.addFavorites(galleryList, dstCat)
-                                            EhDB.removeLocalFavorites(info)
-                                        } else if (dstCat == FavListUrlBuilder.FAV_CAT_LOCAL) {
-                                            EhDB.putLocalFavorites(info)
-                                        } else {
-                                            val gidArray = info.mapToLongArray(BaseGalleryInfo::gid)
-                                            EhEngine.modifyFavorites(gidArray, srcCat, dstCat)
-                                        }
-                                    }
-                                    session.markExplicitNetworkRefresh()
-                                    data.refresh()
-                                }
-                            }
-                        },
-                        SelectionAction(icon = MiuixIcons.Delete, label = stringResource(R.string.delete)) {
-                            launch {
-                                val info = checkedInfoMap.takeAndClear()
-                                awaitConfirmationOrCancel(title = R.string.delete_favorites_dialog_title) {
-                                    Text(text = stringResource(R.string.delete_favorites_dialog_message, info.size))
-                                }
-                                val srcCat = urlBuilder.favCat
-                                runSwallowingWithUI {
-                                    if (srcCat == FavListUrlBuilder.FAV_CAT_LOCAL) {
-                                        EhDB.removeLocalFavorites(info)
-                                    } else {
-                                        val delList = info.mapToLongArray(BaseGalleryInfo::gid)
-                                        EhEngine.modifyFavorites(delList, srcCat, -1)
-                                    }
-                                }
-                                session.markExplicitNetworkRefresh()
-                                data.refresh()
-                            }
-                        },
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    backdrop = backdrop,
-                )
+                if (isTablet) {
+                    TabletSelectionBottomBar(
+                        selectedCount = checkedInfoMap.size,
+                        allSelected = allSelected,
+                        countText = "已选择 ${checkedInfoMap.size} 项",
+                        onExit = { checkedInfoMap.clear() },
+                        onToggleSelectAll = onToggleSelectAll,
+                        actions = selectionActions,
+                        modifier = Modifier.fillMaxWidth(),
+                        backdrop = backdrop,
+                    )
+                } else {
+                    SelectionActionBar(
+                        actions = selectionActions,
+                        modifier = Modifier.fillMaxWidth(),
+                        backdrop = backdrop,
+                    )
+                }
             }
         }
     }

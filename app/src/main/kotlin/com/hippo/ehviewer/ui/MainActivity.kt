@@ -36,25 +36,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -72,13 +65,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -98,7 +88,6 @@ import com.ehviewer.core.ui.component.LocalSideSheetState
 import com.ehviewer.core.ui.component.LocalTabGesturePosition
 import com.ehviewer.core.ui.component.MutableSideSheet
 import com.ehviewer.core.ui.component.SideSheetValue
-import com.ehviewer.core.ui.component.SquircleShape
 import com.ehviewer.core.ui.component.blurBackdropSource
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.component.rememberSideSheetState
@@ -126,7 +115,6 @@ import com.hippo.ehviewer.client.parser.GalleryPageUrlParser
 import com.hippo.ehviewer.collectAsState
 import com.hippo.ehviewer.download.DownloadService
 import com.hippo.ehviewer.download.downloadLocation
-import com.hippo.ehviewer.ui.component.rememberAppIconBitmap
 import com.hippo.ehviewer.ui.destinations.DownloadScreenDestination
 import com.hippo.ehviewer.ui.destinations.DownloadsScreenDestination
 import com.hippo.ehviewer.ui.destinations.FavouritesScreenDestination
@@ -144,7 +132,10 @@ import com.hippo.ehviewer.ui.main.MainTabsViewModel
 import com.hippo.ehviewer.ui.screen.asDst
 import com.hippo.ehviewer.ui.screen.asDstWith
 import com.hippo.ehviewer.ui.screen.navWithUrl
-import com.hippo.ehviewer.ui.settings.icon
+import com.hippo.ehviewer.ui.tablet.TabletDockController
+import com.hippo.ehviewer.ui.tablet.TabletDockNavItem
+import com.hippo.ehviewer.ui.tablet.TabletVerticalDock
+import com.hippo.ehviewer.ui.tablet.isTabletLayout
 import com.hippo.ehviewer.ui.tools.DialogState
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
 import com.hippo.ehviewer.ui.tools.awaitInputText
@@ -180,15 +171,11 @@ import moe.tarsin.coroutines.runSuspendCatching
 import splitties.systemservices.clipboardManager
 import splitties.systemservices.connectivityManager
 import top.yukonga.miuix.kmp.basic.NavigationItem
-import top.yukonga.miuix.kmp.basic.NavigationRail
-import top.yukonga.miuix.kmp.basic.NavigationRailItem
-import top.yukonga.miuix.kmp.basic.NavigationRailValue
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.icon.extended.Favorites
@@ -488,12 +475,13 @@ class MainActivity : AppCompatActivity() {
             val drawerHandle = remember { mutableStateListOf<Long>() }
             var snackbarFabPadding by remember { mutableStateOf(0.dp) }
             val drawerEnabled = drawerHandle.isNotEmpty()
-            // 路由或主 Tab 切换时强制收起全局共享侧边抽屉并恢复底栏
+            // 路由或主 Tab 切换时强制收起全局共享侧边抽屉、平板弹层并恢复底栏
             LaunchedEffect(currentDestination?.route, tabsViewModel.currentNavItem) {
                 if (!sideSheetState.isClosed) {
                     sideSheetState.snapTo(SideSheetValue.Closed)
                 }
                 BottomBarScrollState.reset()
+                TabletDockController.dismissAll()
             }
             val density = LocalDensity.current
             val adaptiveInfo = currentWindowAdaptiveInfoV2()
@@ -503,13 +491,8 @@ class MainActivity : AppCompatActivity() {
                 widthDp = configuration.screenWidthDp,
                 heightDp = configuration.screenHeightDp,
             )
-            val navBarStyle by Settings.navBarStyle.collectAsState()
-            val navigationChrome = when (navBarStyle) {
-                1 -> NavigationChrome.Rail
-                2 -> NavigationChrome.BottomBar
-                else -> windowLayout.navigationChrome
-            }
-            val showNavigationRail = navigationChrome == NavigationChrome.Rail
+            val isTablet = windowLayout.isTabletLayout
+            val navigationChrome = if (isTablet) NavigationChrome.Rail else NavigationChrome.BottomBar
 
             // 设置主页面及其所有二级子页面固定展示底部导航栏，不参与滚动隐藏
             val settingsPackage = SettingsScreenDestination.route.substringBeforeLast('.') + "."
@@ -533,7 +516,7 @@ class MainActivity : AppCompatActivity() {
                 navigationChrome = navigationChrome,
                 navBarBottomPadding = navBarBottomPadding,
             )
-            val bottomBarPadding = if (showBottomBar && !showNavigationRail) 88.dp else 0.dp
+            val bottomBarPadding = if (showBottomBar && !isTablet) 88.dp else 0.dp
             val effectiveFabPadding = snackbarFabPadding.coerceAtLeast(bottomBarPadding)
 
             CompositionLocalProvider(
@@ -615,7 +598,7 @@ class MainActivity : AppCompatActivity() {
                             }
                             val navSelectedIndex = if (currentTabIndex >= 0) currentTabIndex else lastVisibleTabIndex
 
-                            if (!showNavigationRail) {
+                            if (!isTablet) {
                                 AnimatedVisibility(
                                     visible = showBottomBar &&
                                         (!BottomBarScrollState.hidden || inSettingsTree || isSettingsTabActive) &&
@@ -646,81 +629,35 @@ class MainActivity : AppCompatActivity() {
                                         )
                                     }
                                 }
+                            } else if (showBottomBar) {
+                                // 平板端横竖屏统一：竖向三段式悬浮坞（多选模式下保持正常显示不隐藏）
+                                TabletVerticalDock(
+                                    items = primaryNavItems.map { (_, stringId, icon) ->
+                                        TabletDockNavItem(
+                                            icon = icon,
+                                            label = stringResource(id = stringId),
+                                        )
+                                    },
+                                    selectedIndex = navSelectedIndex.coerceIn(
+                                        0,
+                                        (primaryNavItems.size - 1).coerceAtLeast(0),
+                                    ),
+                                    onItemClick = { index ->
+                                        visibleNavItems.getOrNull(index)?.let { selectMainNavItem(it) }
+                                    },
+                                    backdrop = contentBackdrop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
                             }
                         }
                     }
 
-                    Row(modifier = Modifier.fillMaxSize()) {
-                        if (showNavigationRail) {
-                            val railState = rememberNavigationRailState(NavigationRailValue.Collapsed)
-                            NavigationRail(
-                                state = railState,
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .windowInsetsPadding(
-                                        WindowInsets.safeDrawing.only(
-                                            WindowInsetsSides.Start + WindowInsetsSides.Top + WindowInsetsSides.Bottom,
-                                        ),
-                                    ),
-                                defaultWindowInsetsPadding = false,
-                                expandContentDescription = stringResource(id = R.string.nav_rail_expand),
-                                collapseContentDescription = stringResource(id = R.string.nav_rail_collapse),
-                                scrollState = rememberScrollState(),
-                                header = {
-                                    val appIcon = rememberAppIconBitmap()
-                                    Box(
-                                        modifier = Modifier
-                                            .padding(vertical = 16.dp)
-                                            .size(44.dp)
-                                            .clip(SquircleShape(12.dp)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        if (appIcon != null) {
-                                            Image(
-                                                bitmap = appIcon,
-                                                contentDescription = null,
-                                                contentScale = ContentScale.Fit,
-                                                modifier = Modifier.fillMaxSize(),
-                                            )
-                                        } else {
-                                            Image(
-                                                painter = painterResource(id = com.hippo.ehviewer.R.drawable.ic_launcher_foreground),
-                                                contentDescription = null,
-                                                contentScale = ContentScale.Fit,
-                                                modifier = Modifier.fillMaxSize(),
-                                            )
-                                        }
-                                    }
-                                },
-                            ) {
-                                MainNavItem.entries.forEach { item ->
-                                    val selected = if (isOnMainTabs) {
-                                        tabsViewModel.currentNavItem == item
-                                    } else {
-                                        currentDestination?.route == item.direction.route
-                                    }
-                                    NavigationRailItem(
-                                        selected = selected,
-                                        onClick = { selectMainNavItem(item) },
-                                        icon = item.icon(),
-                                        label = stringResource(id = item.titleRes),
-                                    )
-                                }
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                        ) {
-                            MutableSideSheet(
-                                drawerState = sideSheetState,
-                                modifier = Modifier.fillMaxSize(),
-                                enabled = drawerEnabled,
-                            ) {
-                                MainContent()
-                            }
-                        }
+                    MutableSideSheet(
+                        drawerState = sideSheetState,
+                        modifier = Modifier.fillMaxSize(),
+                        enabled = drawerEnabled,
+                    ) {
+                        MainContent()
                     }
 
                     Box(modifier = Modifier.fillMaxSize()) {

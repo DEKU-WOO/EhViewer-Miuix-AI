@@ -158,6 +158,24 @@ fun liquidGlassOverlayMaterial(dialog: Boolean = false): GlassMaterial {
     )
 }
 
+/**
+ * 独立圆形按钮与导航/搜索胶囊完全一致的清透液态玻璃材质：
+ * 极轻光学模糊 (3.dp) + 低不透明度底纱 (深色 0.07f / 浅色 0.06f)，
+ * 彻底去掉比主导航栏/搜索栏多出来的偏重磨砂与厚底色遮罩。
+ */
+@Composable
+fun liquidGlassClearMaterial(): GlassMaterial {
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val tint = if (isDark) DreamyPurplePalette.DarkGlassBase else Color.White
+    return GlassMaterial(
+        blurRadius = 3.dp,
+        first = GlassColorLayer(
+            color = tint.copy(alpha = if (isDark) 0.07f else 0.06f),
+            mode = GlassColorBlendMode.SrcOver,
+        ),
+    )
+}
+
 @Composable
 private fun currentOverlayHighlight(): EdgeStroke = if (MiuixTheme.colorScheme.surface.luminance() < 0.5f) {
     LiquidGlassOverlayHighlightDark
@@ -249,6 +267,52 @@ fun LiquidGlassBottomSheet(
         containerColor = MiuixTheme.colorScheme.surfaceContainer,
         content = content,
     )
+}
+
+/**
+ * 统一提示胶囊（与 [LiquidGlassSnackbar] 100% 同源的材质、圆角与排版），
+ * 可用于多选常驻「已选择 N 项」等需要持续展示并随状态更新的悬浮提示。
+ */
+@Composable
+fun LiquidGlassHintCapsule(
+    message: String,
+    backdrop: Backdrop? = LocalBackdrop.current,
+    modifier: Modifier = Modifier,
+) {
+    val cornerRadius = 24.dp
+    val capsuleShape = remember { RoundedCornerShape(cornerRadius) }
+    val glassModifier = glassSurface(
+        backdrop = backdrop,
+        visuals = liquidGlassPopupVisuals(),
+        cornerRadius = cornerRadius,
+    )(capsuleShape)
+
+    Box(
+        modifier = modifier
+            .semantics(mergeDescendants = false) {
+                isTraversalGroup = true
+                liveRegion = LiveRegionMode.Polite
+            }
+            .widthIn(max = 420.dp)
+            .then(glassModifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .defaultMinSize(minHeight = 40.dp)
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+        ) {
+            Text(
+                text = message,
+                color = MiuixTheme.colorScheme.onSurface,
+                style = MiuixTheme.textStyles.body2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 /**
@@ -506,6 +570,47 @@ fun LiquidGlass(
     )
 }
 
+/**
+ * 全应用统一的清透圆形液态玻璃按钮：
+ * 直接基于 [LiquidGlassSurface]，与主导航胶囊、搜索栏胶囊和阅读器标题胶囊共享同一套
+ * 极轻光学模糊 (3.dp)、低不透明度底纱 (0.07f/0.06f) 与斜向 [LiquidGlassNavHighlight] 高光。
+ */
+@Composable
+fun LiquidGlassCircleButton(
+    onClick: () -> Unit,
+    backdrop: Backdrop? = LocalBackdrop.current,
+    modifier: Modifier = Modifier,
+    size: Dp = LiquidGlassCircleButtonSize,
+    shape: Shape = CircleShape,
+    enabled: Boolean = true,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    LiquidGlassSurface(
+        shape = shape,
+        elevation = 4.dp,
+        refractionHeight = 14.dp,
+        refractionAmount = 14.dp,
+        highlight = LiquidGlassNavHighlight,
+        containerColor = MiuixTheme.colorScheme.surfaceContainer,
+        enabled = enabled,
+        modifier = modifier.size(size),
+        backdrop = backdrop,
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(shape)
+                .clickable(
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+            contentAlignment = Alignment.Center,
+            content = content,
+        )
+    }
+}
+
 @Composable
 fun LiquidGlassIconButton(
     backdrop: Backdrop?,
@@ -517,20 +622,12 @@ fun LiquidGlassIconButton(
     shape: Shape = CircleShape,
     tint: Color = MiuixTheme.colorScheme.onSurface,
 ) {
-    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    val glassTint = if (isDark) DreamyPurplePalette.DarkGlassBase else MiuixTheme.colorScheme.surface
-    Box(
-        modifier = modifier
-            .size(size)
-            .liquidGlass(
-                backdrop = backdrop,
-                shape = shape,
-                tintColor = glassTint,
-                tintAlpha = 0.22f,
-            )
-            .clip(shape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    LiquidGlassCircleButton(
+        onClick = onClick,
+        backdrop = backdrop,
+        modifier = modifier,
+        size = size,
+        shape = shape,
     ) {
         Icon(
             imageVector = imageVector,

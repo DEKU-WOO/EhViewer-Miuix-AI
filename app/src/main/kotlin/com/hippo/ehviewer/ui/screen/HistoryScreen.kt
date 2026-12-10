@@ -43,16 +43,20 @@ import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
 import com.ehviewer.core.database.model.GalleryEntity
 import com.ehviewer.core.i18n.R
+import com.ehviewer.core.ui.component.DropdownEntry
+import com.ehviewer.core.ui.component.DropdownItem
 import com.ehviewer.core.ui.component.FastScrollLazyColumn
 import com.ehviewer.core.ui.component.SelectionAction
 import com.ehviewer.core.ui.component.SelectionActionBar
 import com.ehviewer.core.ui.component.SelectionTopBar
+import com.ehviewer.core.ui.component.TabletSelectionBottomBar
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.icons.EhIcons
 import com.ehviewer.core.ui.icons.big.History
 import com.ehviewer.core.ui.icons.filled.MenuBook
 import com.ehviewer.core.ui.util.Await
 import com.ehviewer.core.ui.util.LocalIsPageVisible
+import com.ehviewer.core.ui.util.LocalWindowLayout
 import com.ehviewer.core.ui.util.TransitionsVisibilityScope
 import com.ehviewer.core.ui.util.readableWidth
 import com.ehviewer.core.ui.util.takeAndClear
@@ -73,6 +77,10 @@ import com.hippo.ehviewer.ui.main.MainTabsViewModel
 import com.hippo.ehviewer.ui.main.SelectableGalleryItem
 import com.hippo.ehviewer.ui.modifyFavorites
 import com.hippo.ehviewer.ui.startDownload
+import com.hippo.ehviewer.ui.tablet.RegisterTabletDockSpec
+import com.hippo.ehviewer.ui.tablet.TabletDockController
+import com.hippo.ehviewer.ui.tablet.TabletPageDockSpec
+import com.hippo.ehviewer.ui.tablet.isTabletLayout
 import com.hippo.ehviewer.ui.tools.DialogState
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
 import com.hippo.ehviewer.util.FavouriteStatusRouter
@@ -148,6 +156,49 @@ fun HistoryTabContent(
     BackHandler(enabled = isPageVisible && selectMode) { checkedInfoMap.clear() }
     DrawerHandle(isPageVisible && !selectMode && !searchBarExpanded)
     var isRefreshing by remember { mutableStateOf(false) }
+
+    val isTablet = LocalWindowLayout.current.isTabletLayout
+    val clearAllLabel = stringResource(id = R.string.clear_all)
+    val clearAllHistoryMsg = stringResource(id = R.string.clear_all_history)
+    LaunchedEffect(isTablet, selectMode) {
+        if (isTablet && selectMode) {
+            TabletDockController.dismissAll()
+        }
+    }
+    if (isTablet) {
+        RegisterTabletDockSpec(
+            visible = isPageVisible,
+            spec = TabletPageDockSpec(
+                ownerKey = ownerKey,
+                hasSearch = true,
+                searchExpanded = searchBarExpanded,
+                onSetSearchExpanded = {
+                    searchBarExpanded = it
+                    if (it) checkedInfoMap.clear()
+                },
+                moreMenuEntries = listOf(
+                    DropdownEntry(
+                        items = listOf(
+                            DropdownItem(
+                                text = clearAllLabel,
+                                icon = MiuixIcons.Delete,
+                                onClick = {
+                                    launch {
+                                        awaitConfirmationOrCancel(
+                                            confirmText = R.string.clear_all,
+                                            text = { Text(text = clearAllHistoryMsg) },
+                                        )
+                                        EhDB.clearHistoryInfo()
+                                        historyData.refresh()
+                                    }
+                                },
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+    }
 
     Box(Modifier.fillMaxSize()) {
         SearchBarScreen(
@@ -299,18 +350,53 @@ fun HistoryTabContent(
                 }
             }
         }
-        if (selectMode) {
+        val onToggleSelectAll = {
+            if (allSelected) {
+                checkedInfoMap.clear()
+            } else {
+                checkedInfoMap.putAll(loadedItems.associateBy { it.gid })
+            }
+        }
+        val selectionActions = listOf(
+            SelectionAction(
+                icon = EhIcons.Default.MenuBook,
+                label = stringResource(R.string.read),
+                enabled = checkedInfoMap.size == 1,
+            ) {
+                val info = checkedInfoMap.values.firstOrNull()
+                if (info != null) {
+                    checkedInfoMap.clear()
+                    navigate(info.asDst())
+                }
+            },
+            SelectionAction(icon = MiuixIcons.Download, label = stringResource(R.string.download)) {
+                val info = checkedInfoMap.takeAndClear()
+                if (info.isNotEmpty()) {
+                    launch { runSwallowingWithUI { startDownload(false, *info.toTypedArray()) } }
+                }
+            },
+            SelectionAction(icon = MiuixIcons.Favorites, label = stringResource(R.string.favourite)) {
+                val info = checkedInfoMap.takeAndClear()
+                if (info.isNotEmpty()) {
+                    launch { info.forEach { item -> runSwallowingWithUI { modifyFavorites(item) } } }
+                }
+            },
+            SelectionAction(icon = MiuixIcons.Delete, label = stringResource(R.string.delete)) {
+                val info = checkedInfoMap.takeAndClear()
+                if (info.isNotEmpty()) {
+                    launch {
+                        info.forEach { EhDB.deleteHistoryInfo(it) }
+                        historyData.refresh()
+                    }
+                }
+            },
+        )
+        if (!isTablet && selectMode) {
             SelectionTopBar(
                 selectedCount = checkedInfoMap.size,
                 allSelected = allSelected,
                 onExit = { checkedInfoMap.clear() },
-                onToggleSelectAll = {
-                    if (allSelected) {
-                        checkedInfoMap.clear()
-                    } else {
-                        checkedInfoMap.putAll(loadedItems.associateBy { it.gid })
-                    }
-                },
+                onToggleSelectAll = onToggleSelectAll,
                 countText = "已选择 ${checkedInfoMap.size} 项",
                 backdrop = backdrop,
                 modifier = Modifier
@@ -327,44 +413,24 @@ fun HistoryTabContent(
                 enter = slideInVertically { it / 2 } + fadeIn(),
                 exit = slideOutVertically { it / 2 } + fadeOut(),
             ) {
-                SelectionActionBar(
-                    actions = listOf(
-                        SelectionAction(
-                            icon = EhIcons.Default.MenuBook,
-                            label = stringResource(R.string.read),
-                            enabled = checkedInfoMap.size == 1,
-                        ) {
-                            val info = checkedInfoMap.values.firstOrNull()
-                            if (info != null) {
-                                checkedInfoMap.clear()
-                                navigate(info.asDst())
-                            }
-                        },
-                        SelectionAction(icon = MiuixIcons.Download, label = stringResource(R.string.download)) {
-                            val info = checkedInfoMap.takeAndClear()
-                            if (info.isNotEmpty()) {
-                                launch { runSwallowingWithUI { startDownload(false, *info.toTypedArray()) } }
-                            }
-                        },
-                        SelectionAction(icon = MiuixIcons.Favorites, label = stringResource(R.string.favourite)) {
-                            val info = checkedInfoMap.takeAndClear()
-                            if (info.isNotEmpty()) {
-                                launch { info.forEach { item -> runSwallowingWithUI { modifyFavorites(item) } } }
-                            }
-                        },
-                        SelectionAction(icon = MiuixIcons.Delete, label = stringResource(R.string.delete)) {
-                            val info = checkedInfoMap.takeAndClear()
-                            if (info.isNotEmpty()) {
-                                launch {
-                                    info.forEach { EhDB.deleteHistoryInfo(it) }
-                                    historyData.refresh()
-                                }
-                            }
-                        },
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    backdrop = backdrop,
-                )
+                if (isTablet) {
+                    TabletSelectionBottomBar(
+                        selectedCount = checkedInfoMap.size,
+                        allSelected = allSelected,
+                        countText = "已选择 ${checkedInfoMap.size} 项",
+                        onExit = { checkedInfoMap.clear() },
+                        onToggleSelectAll = onToggleSelectAll,
+                        actions = selectionActions,
+                        modifier = Modifier.fillMaxWidth(),
+                        backdrop = backdrop,
+                    )
+                } else {
+                    SelectionActionBar(
+                        actions = selectionActions,
+                        modifier = Modifier.fillMaxWidth(),
+                        backdrop = backdrop,
+                    )
+                }
             }
         }
     }

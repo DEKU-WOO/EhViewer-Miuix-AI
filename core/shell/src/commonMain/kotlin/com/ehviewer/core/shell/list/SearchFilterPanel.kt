@@ -183,17 +183,14 @@ fun SearchFilterPanel(
     toggles: List<FilterToggleSpec>,
     actions: List<FilterActionSpec>,
     modifier: Modifier = Modifier,
+    reverseOrder: Boolean = false,
+    horizontalPadding: Dp = 16.dp,
+    verticalPadding: Dp = 8.dp,
 ) {
     val isAllSelected = selectedCategory == CategoryChipFlags.ALL || selectedCategory <= 0
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            // 宽屏下收敛到可读宽度，避免 7 行胶囊被过度拉伸；窄屏无 contentMaxWidth 时不生效
-            .readableWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(FilterRowVerticalGap),
-    ) {
+    @Composable
+    fun CategoryRows() {
         // 第 1 行（3 列等宽）：同人（DOUJINSHI）、漫画（MANGA）、清水（NON-H）
         val row1 = categories.take(3)
         if (row1.isNotEmpty()) {
@@ -269,7 +266,10 @@ fun SearchFilterPanel(
                 verticalPadding = FilterChipVerticalPadding,
             )
         }
+    }
 
+    @Composable
+    fun DropdownAndActionRow() {
         // 第 5 行：语言、星标、页数（动态显示所选语言、星级与页数范围）
         if (dropdowns.isNotEmpty() || actions.isNotEmpty()) {
             EqualInnerPaddingChipRow {
@@ -292,7 +292,10 @@ fun SearchFilterPanel(
                 }
             }
         }
+    }
 
+    @Composable
+    fun ToggleRow6() {
         // 第 6 行：已删除、有种子、禁用排除项：语言
         val row6 = toggles.take(3)
         if (row6.isNotEmpty()) {
@@ -307,7 +310,10 @@ fun SearchFilterPanel(
                 }
             }
         }
+    }
 
+    @Composable
+    fun ToggleRow7() {
         // 第 7 行：禁用排除项：上传者、禁用排除项：标签
         val row7 = toggles.drop(3)
         if (row7.isNotEmpty()) {
@@ -321,6 +327,28 @@ fun SearchFilterPanel(
                     )
                 }
             }
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            // 宽屏下收敛到可读宽度，避免 7 行胶囊被过度拉伸；窄屏无 contentMaxWidth 时不生效
+            .readableWidth()
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+        verticalArrangement = Arrangement.spacedBy(FilterRowVerticalGap),
+    ) {
+        if (reverseOrder) {
+            // 平板端角落生长倒序排布（工整项沉底）：开关与下拉在最上方，11 个固定分类胶囊沉底紧贴以图搜图按钮
+            ToggleRow7()
+            ToggleRow6()
+            DropdownAndActionRow()
+            CategoryRows()
+        } else {
+            CategoryRows()
+            DropdownAndActionRow()
+            ToggleRow6()
+            ToggleRow7()
         }
     }
 }

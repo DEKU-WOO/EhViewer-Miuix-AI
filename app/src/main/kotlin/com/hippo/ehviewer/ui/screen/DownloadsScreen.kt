@@ -78,12 +78,14 @@ import com.ehviewer.core.model.TagNamespace
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ehviewer.core.ui.util.LocalIsPageVisible
+import com.ehviewer.core.ui.util.LocalWindowLayout
 import com.ehviewer.core.ui.util.TransitionsVisibilityScope
 import com.ehviewer.core.ui.component.FastScrollLazyVerticalGrid
 import com.ehviewer.core.ui.component.FastScrollLazyVerticalStaggeredGrid
 import com.ehviewer.core.ui.component.SelectionAction
 import com.ehviewer.core.ui.component.SelectionActionBar
 import com.ehviewer.core.ui.component.SelectionTopBar
+import com.ehviewer.core.ui.component.TabletSelectionBottomBar
 import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.theme.activeAccentColor
@@ -120,6 +122,11 @@ import com.hippo.ehviewer.ui.main.DownloadCard
 import com.hippo.ehviewer.ui.main.GalleryInfoGridItem
 import com.hippo.ehviewer.ui.navToReader
 import com.hippo.ehviewer.ui.showMoveDownloadLabelList
+import com.hippo.ehviewer.ui.tablet.RegisterTabletDockSpec
+import com.hippo.ehviewer.ui.tablet.TabletDockController
+import com.hippo.ehviewer.ui.tablet.TabletPageDockSpec
+import com.hippo.ehviewer.ui.tablet.TabletTopBreathingSpace
+import com.hippo.ehviewer.ui.tablet.isTabletLayout
 import com.hippo.ehviewer.ui.tools.DialogState
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
 import com.hippo.ehviewer.ui.tools.awaitInputText
@@ -473,6 +480,211 @@ fun DownloadsTabContent(
             switchLabel(label)
         }
     }
+
+    val startAllStr = stringResource(id = R.string.download_start_all)
+    val stopAllStr = stringResource(id = R.string.download_stop_all)
+    val resetProgressStr = stringResource(id = R.string.download_reset_reading_progress)
+    val resetProgressMsg = stringResource(id = R.string.reset_reading_progress_message)
+    val startAllReversedStr = stringResource(id = R.string.download_start_all_reversed)
+    val moveLabelStr = stringResource(id = R.string.download_move_dialog_title)
+    val groupingCustomStr = stringResource(R.string.select_grouping_mode_custom)
+    val groupingArtistStr = stringResource(R.string.select_grouping_mode_artist)
+    val letMeSelectStr = stringResource(R.string.let_me_select)
+    val toggleViewIcon = if (gridView) MiuixIcons.ListView else MiuixIcons.GridView
+    val toggleViewLabel = stringResource(if (gridView) R.string.settings_eh_list_mode else R.string.settings_eh_list_mode_thumb)
+
+    val commonDownloadMenuItems = listOf(
+        DropdownItem(
+            text = labelsStr,
+            icon = EhIcons.Outlined.Label,
+            children = labelChildren,
+            onClick = {
+                launch {
+                    // 「下载标签」改为就地弹出的卡片面板，替代原来的全高侧边抽屉
+                    var keepPanel = true
+                    while (keepPanel) {
+                        when (
+                            val result = awaitDownloadLabelPanel(
+                                title = labelsStr,
+                                allName = allName,
+                                allCount = totalCount,
+                                defaultName = emptyLabelName,
+                                defaultCount = downloadsCount.getOrDefault(null, 0),
+                                entries = groupEntries,
+                                selectedLabel = filterState.label,
+                                labelMode = filterMode == DownloadsFilterMode.CUSTOM,
+                            )
+                        ) {
+                            is DownloadLabelPanelResult.Select -> {
+                                switchLabel(result.label)
+                                keepPanel = false
+                            }
+                            DownloadLabelPanelResult.Create -> {
+                                val text = awaitInputText(title = newLabel, hint = labelsStr) { text ->
+                                    when {
+                                        text.isBlank() -> raise(labelEmpty)
+                                        text == defaultName -> raise(defaultInvalid)
+                                        DownloadManager.containLabel(text) -> raise(labelExists)
+                                    }
+                                }
+                                DownloadManager.addLabel(text)
+                                keepPanel = false
+                            }
+                            DownloadLabelPanelResult.Manage -> {
+                                while (true) {
+                                    val current = DownloadManager.labelList.map { it.label }
+                                    when (val action = awaitManageDownloadLabels(renameLabel, current)) {
+                                        is DownloadLabelManageResult.Rename -> {
+                                            val old = action.label
+                                            val text = awaitInputText(initial = old, title = renameLabel, hint = labelsStr) { text ->
+                                                when {
+                                                    text.isBlank() -> raise(labelEmpty)
+                                                    text == defaultName -> raise(defaultInvalid)
+                                                    text != old && DownloadManager.containLabel(text) -> raise(labelExists)
+                                                }
+                                            }
+                                            DownloadManager.renameLabel(old, text)
+                                            if (filterState.label == old) switchLabel(text)
+                                        }
+                                        is DownloadLabelManageResult.Delete -> {
+                                            awaitConfirmationOrCancel(confirmText = R.string.delete) {
+                                                Text(text = stringResource(R.string.delete_label, action.label))
+                                            }
+                                            DownloadManager.deleteLabel(action.label)
+                                            if (filterState.label == action.label) switchLabel("")
+                                        }
+                                        DownloadLabelManageResult.Dismiss -> break
+                                    }
+                                }
+                                keepPanel = false
+                            }
+                            DownloadLabelPanelResult.GroupingMode -> {
+                                awaitSelectAction(R.string.select_grouping_mode) {
+                                    val select = { mode: DownloadsFilterMode ->
+                                        filterState = filterState.copy(mode = mode, label = "")
+                                        Settings.downloadFilterMode.value = mode.flag
+                                        Settings.recentDownloadLabel.value = ""
+                                    }
+                                    onSelect(groupingCustomStr) { select(DownloadsFilterMode.CUSTOM) }
+                                    onSelect(groupingArtistStr) { select(DownloadsFilterMode.ARTIST) }
+                                }()
+                                keepPanel = false
+                            }
+                            DownloadLabelPanelResult.DefaultLabel -> {
+                                val selected = if (!Settings.hasDefaultDownloadLabel) {
+                                    0
+                                } else {
+                                    DownloadManager.labelList.indexOfFirst { it.label == Settings.defaultDownloadLabel } + 2
+                                }
+                                awaitSelectAction(R.string.default_download_label, selected) {
+                                    onSelect(letMeSelectStr) {
+                                        Settings.hasDefaultDownloadLabel = false
+                                    }
+                                    onSelect(defaultName) {
+                                        Settings.hasDefaultDownloadLabel = true
+                                        Settings.defaultDownloadLabel = null
+                                    }
+                                    DownloadManager.labelList.forEach { (label) ->
+                                        onSelect(label) {
+                                            Settings.hasDefaultDownloadLabel = true
+                                            Settings.defaultDownloadLabel = label
+                                        }
+                                    }
+                                }()
+                                keepPanel = false
+                            }
+                            DownloadLabelPanelResult.Dismiss -> keepPanel = false
+                        }
+                    }
+                }
+            },
+        ),
+        DropdownItem(
+            text = startAllStr,
+            icon = MiuixIcons.Play,
+            onClick = { DownloadService.startService(DownloadService.ACTION_START_ALL) },
+        ),
+        DropdownItem(
+            text = stopAllStr,
+            icon = MiuixIcons.Pause,
+            onClick = { launchIO { DownloadManager.stopAllDownload() } },
+        ),
+        DropdownItem(
+            text = resetProgressStr,
+            icon = MiuixIcons.Refresh,
+            onClick = {
+                launchIO {
+                    awaitConfirmationOrCancel(
+                        confirmText = android.R.string.ok,
+                        dismissText = android.R.string.cancel,
+                    ) {
+                        Text(text = resetProgressMsg)
+                    }
+                    withNonCancellableContext {
+                        DownloadManager.resetAllReadingProgress()
+                    }
+                }
+            },
+        ),
+        DropdownItem(
+            text = startAllReversedStr,
+            icon = MiuixIcons.Sort,
+            onClick = {
+                val gidList = list.filter { it.state != DownloadInfo.STATE_FINISH }.asReversed().mapToLongArray(DownloadInfo::gid)
+                DownloadService.startRangeDownload(gidList)
+            },
+        ),
+        // 原多选悬浮组里的「移动标签」入口，改为对当前列表整体移动
+        DropdownItem(
+            text = moveLabelStr,
+            icon = MiuixIcons.MoveFile,
+            onClick = {
+                val infoList = list.toList()
+                val targetIds = infoList.map { it.gid }
+                launch {
+                    val toLabel = showMoveDownloadLabelList(infoList)
+                    with(filterState) {
+                        if (label != "" && label != toLabel) {
+                            list.removeAll { it.gid in targetIds }
+                        }
+                    }
+                }
+            },
+        ),
+    )
+
+    val isTablet = LocalWindowLayout.current.isTabletLayout
+    LaunchedEffect(isTablet, selectMode) {
+        if (isTablet && selectMode) {
+            TabletDockController.dismissAll()
+        }
+    }
+    if (isTablet) {
+        // 平板端将原本独立的「列表 / 卡片视图切换」合并进更多菜单，与下载标签/管理整合到同一按钮
+        val tabletDownloadMenuEntry = DropdownEntry(
+            items = listOf(
+                DropdownItem(
+                    text = toggleViewLabel,
+                    icon = toggleViewIcon,
+                    onClick = { gridView = !gridView },
+                ),
+            ) + commonDownloadMenuItems,
+        )
+        RegisterTabletDockSpec(
+            visible = isPageVisible,
+            spec = TabletPageDockSpec(
+                ownerKey = ownerKey,
+                hasSearch = true,
+                searchExpanded = searchBarExpanded,
+                onSetSearchExpanded = {
+                    searchBarExpanded = it
+                    if (it) checkedInfoMap.clear()
+                },
+                moreMenuEntries = listOf(tabletDownloadMenuEntry),
+            ),
+        )
+    }
+
     SearchBarScreen(
         onApplySearch = { filterState = filterState.copy(keyword = it) },
         expanded = searchBarExpanded,
@@ -497,181 +709,9 @@ fun DownloadsTabContent(
         ownerKey = ownerKey,
         trailingIcon = {
             SearchBarCircleAction(onClick = { gridView = !gridView }) {
-                val icon = if (gridView) MiuixIcons.ListView else MiuixIcons.GridView
-                val desc = stringResource(if (gridView) R.string.settings_eh_list_mode else R.string.settings_eh_list_mode_thumb)
-                Icon(imageVector = icon, contentDescription = desc, modifier = Modifier.size(SearchBarIconSize))
+                Icon(imageVector = toggleViewIcon, contentDescription = toggleViewLabel, modifier = Modifier.size(SearchBarIconSize))
             }
-            val startAllStr = stringResource(id = R.string.download_start_all)
-            val stopAllStr = stringResource(id = R.string.download_stop_all)
-            val resetProgressStr = stringResource(id = R.string.download_reset_reading_progress)
-            val resetProgressMsg = stringResource(id = R.string.reset_reading_progress_message)
-            val startAllReversedStr = stringResource(id = R.string.download_start_all_reversed)
-            val moveLabelStr = stringResource(id = R.string.download_move_dialog_title)
-            val groupingCustomStr = stringResource(R.string.select_grouping_mode_custom)
-            val groupingArtistStr = stringResource(R.string.select_grouping_mode_artist)
-            val letMeSelectStr = stringResource(R.string.let_me_select)
-
-            val menuEntry = DropdownEntry(
-                items = listOf(
-                    DropdownItem(
-                        text = labelsStr,
-                        icon = EhIcons.Outlined.Label,
-                        children = labelChildren,
-                        onClick = {
-                            launch {
-                                // 「下载标签」改为就地弹出的卡片面板，替代原来的全高侧边抽屉
-                                var keepPanel = true
-                                while (keepPanel) {
-                                    when (
-                                        val result = awaitDownloadLabelPanel(
-                                            title = labelsStr,
-                                            allName = allName,
-                                            allCount = totalCount,
-                                            defaultName = emptyLabelName,
-                                            defaultCount = downloadsCount.getOrDefault(null, 0),
-                                            entries = groupEntries,
-                                            selectedLabel = filterState.label,
-                                            labelMode = filterMode == DownloadsFilterMode.CUSTOM,
-                                        )
-                                    ) {
-                                        is DownloadLabelPanelResult.Select -> {
-                                            switchLabel(result.label)
-                                            keepPanel = false
-                                        }
-                                        DownloadLabelPanelResult.Create -> {
-                                            val text = awaitInputText(title = newLabel, hint = labelsStr) { text ->
-                                                when {
-                                                    text.isBlank() -> raise(labelEmpty)
-                                                    text == defaultName -> raise(defaultInvalid)
-                                                    DownloadManager.containLabel(text) -> raise(labelExists)
-                                                }
-                                            }
-                                            DownloadManager.addLabel(text)
-                                            keepPanel = false
-                                        }
-                                        DownloadLabelPanelResult.Manage -> {
-                                            while (true) {
-                                                val current = DownloadManager.labelList.map { it.label }
-                                                when (val action = awaitManageDownloadLabels(renameLabel, current)) {
-                                                    is DownloadLabelManageResult.Rename -> {
-                                                        val old = action.label
-                                                        val text = awaitInputText(initial = old, title = renameLabel, hint = labelsStr) { text ->
-                                                            when {
-                                                                text.isBlank() -> raise(labelEmpty)
-                                                                text == defaultName -> raise(defaultInvalid)
-                                                                text != old && DownloadManager.containLabel(text) -> raise(labelExists)
-                                                            }
-                                                        }
-                                                        DownloadManager.renameLabel(old, text)
-                                                        if (filterState.label == old) switchLabel(text)
-                                                    }
-                                                    is DownloadLabelManageResult.Delete -> {
-                                                        awaitConfirmationOrCancel(confirmText = R.string.delete) {
-                                                            Text(text = stringResource(R.string.delete_label, action.label))
-                                                        }
-                                                        DownloadManager.deleteLabel(action.label)
-                                                        if (filterState.label == action.label) switchLabel("")
-                                                    }
-                                                    DownloadLabelManageResult.Dismiss -> break
-                                                }
-                                            }
-                                            keepPanel = false
-                                        }
-                                        DownloadLabelPanelResult.GroupingMode -> {
-                                            awaitSelectAction(R.string.select_grouping_mode) {
-                                                val select = { mode: DownloadsFilterMode ->
-                                                    filterState = filterState.copy(mode = mode, label = "")
-                                                    Settings.downloadFilterMode.value = mode.flag
-                                                    Settings.recentDownloadLabel.value = ""
-                                                }
-                                                onSelect(groupingCustomStr) { select(DownloadsFilterMode.CUSTOM) }
-                                                onSelect(groupingArtistStr) { select(DownloadsFilterMode.ARTIST) }
-                                            }()
-                                            keepPanel = false
-                                        }
-                                        DownloadLabelPanelResult.DefaultLabel -> {
-                                            val selected = if (!Settings.hasDefaultDownloadLabel) {
-                                                0
-                                            } else {
-                                                DownloadManager.labelList.indexOfFirst { it.label == Settings.defaultDownloadLabel } + 2
-                                            }
-                                            awaitSelectAction(R.string.default_download_label, selected) {
-                                                onSelect(letMeSelectStr) {
-                                                    Settings.hasDefaultDownloadLabel = false
-                                                }
-                                                onSelect(defaultName) {
-                                                    Settings.hasDefaultDownloadLabel = true
-                                                    Settings.defaultDownloadLabel = null
-                                                }
-                                                DownloadManager.labelList.forEach { (label) ->
-                                                    onSelect(label) {
-                                                        Settings.hasDefaultDownloadLabel = true
-                                                        Settings.defaultDownloadLabel = label
-                                                    }
-                                                }
-                                            }()
-                                            keepPanel = false
-                                        }
-                                        DownloadLabelPanelResult.Dismiss -> keepPanel = false
-                                    }
-                                }
-                            }
-                        },
-                    ),
-                    DropdownItem(
-                        text = startAllStr,
-                        icon = MiuixIcons.Play,
-                        onClick = { DownloadService.startService(DownloadService.ACTION_START_ALL) },
-                    ),
-                    DropdownItem(
-                        text = stopAllStr,
-                        icon = MiuixIcons.Pause,
-                        onClick = { launchIO { DownloadManager.stopAllDownload() } },
-                    ),
-                    DropdownItem(
-                        text = resetProgressStr,
-                        icon = MiuixIcons.Refresh,
-                        onClick = {
-                            launchIO {
-                                awaitConfirmationOrCancel(
-                                    confirmText = android.R.string.ok,
-                                    dismissText = android.R.string.cancel,
-                                ) {
-                                    Text(text = resetProgressMsg)
-                                }
-                                withNonCancellableContext {
-                                    DownloadManager.resetAllReadingProgress()
-                                }
-                            }
-                        },
-                    ),
-                    DropdownItem(
-                        text = startAllReversedStr,
-                        icon = MiuixIcons.Sort,
-                        onClick = {
-                            val gidList = list.filter { it.state != DownloadInfo.STATE_FINISH }.asReversed().mapToLongArray(DownloadInfo::gid)
-                            DownloadService.startRangeDownload(gidList)
-                        },
-                    ),
-                    // 原多选悬浮组里的「移动标签」入口，改为对当前列表整体移动
-                    DropdownItem(
-                        text = moveLabelStr,
-                        icon = MiuixIcons.MoveFile,
-                        onClick = {
-                            val infoList = list.toList()
-                            val targetIds = infoList.map { it.gid }
-                            launch {
-                                val toLabel = showMoveDownloadLabelList(infoList)
-                                with(filterState) {
-                                    if (label != "" && label != toLabel) {
-                                        list.removeAll { it.gid in targetIds }
-                                    }
-                                }
-                            }
-                        },
-                    ),
-                ),
-            )
+            val menuEntry = DropdownEntry(items = commonDownloadMenuItems)
             SearchBarCircleAction(
                 onClick = {
                     downloadMenuEntries = listOf(menuEntry)
@@ -687,9 +727,13 @@ fun DownloadsTabContent(
         val marginH = dimensionResource(id = com.hippo.ehviewer.R.dimen.gallery_list_margin_h)
         val marginV = dimensionResource(id = com.hippo.ehviewer.R.dimen.gallery_list_margin_v)
         // 从隐藏状态栏的全屏阅读器返回时，Scaffold 首帧可能沿用旧 inset 导致顶部内边距变矮；
-        // 这里按与历史页一致的「状态栏 + 搜索栏 + 16.dp」兜底，保证首张卡片与历史页严格齐平且不被遮挡
+        // 平板端按状态栏 + 呼吸留白兜底，手机端按「状态栏 + 搜索栏 + 16.dp」兜底。
         val statusBarTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
-        val expectedTop = statusBarTop + SearchBarDefaults.InputFieldMinHeight + 16.dp
+        val expectedTop = if (isTablet) {
+            statusBarTop + TabletTopBreathingSpace
+        } else {
+            statusBarTop + SearchBarDefaults.InputFieldMinHeight + 16.dp
+        }
         val layoutDirection = LocalLayoutDirection.current
         val realPadding = PaddingValues(
             start = contentPadding.calculateStartPadding(layoutDirection) + marginH,
@@ -856,30 +900,66 @@ fun DownloadsTabContent(
         }
     }
 
-    // 选择态顶栏直接切换搜索栏，不额外叠加背景遮罩
-    AnimatedVisibility(
-        visible = selectMode,
-        enter = fadeIn(),
-        exit = fadeOut(),
-    ) {
-        SelectionTopBar(
-            selectedCount = checkedInfoMap.size,
-            allSelected = list.isNotEmpty() && checkedInfoMap.size == list.size,
-            onExit = { checkedInfoMap.clear() },
-            onToggleSelectAll = {
-                if (list.isNotEmpty() && checkedInfoMap.size == list.size) {
-                    checkedInfoMap.clear()
-                } else {
-                    checkedInfoMap.putAll(list.associateBy { it.gid })
-                }
-            },
-            countText = "已选择 ${checkedInfoMap.size} 项",
-            backdrop = backdrop,
-            modifier = Modifier.fillMaxWidth(),
-        )
+    val allSelected = list.isNotEmpty() && checkedInfoMap.size == list.size
+    val onToggleSelectAll = {
+        if (allSelected) {
+            checkedInfoMap.clear()
+        } else {
+            checkedInfoMap.putAll(list.associateBy { it.gid })
+        }
+    }
+    fun selectedGids() = checkedInfoMap.keys.toLongArray()
+    val selectionActions = listOf(
+        SelectionAction(icon = MiuixIcons.Play, label = "开始") {
+            val ids = selectedGids()
+            checkedInfoMap.clear()
+            DownloadService.startRangeDownload(ids)
+        },
+        SelectionAction(icon = MiuixIcons.Pause, label = "暂停") {
+            val ids = selectedGids()
+            checkedInfoMap.clear()
+            launch { DownloadManager.stopRangeDownload(ids) }
+        },
+        SelectionAction(icon = MiuixIcons.Refresh, label = "重下") {
+            val ids = selectedGids()
+            checkedInfoMap.clear()
+            // 先停掉在跑的任务，再重新入队；ensureDownload 会重置进度
+            launch {
+                DownloadManager.stopRangeDownload(ids)
+                DownloadService.startRangeDownload(ids)
+            }
+        },
+        SelectionAction(icon = MiuixIcons.Delete, label = "删除") {
+            val targets = checkedInfoMap.values.toList()
+            val targetIds = targets.map { it.gid }
+            checkedInfoMap.clear()
+            launch {
+                confirmRemoveDownloadRange(targets)
+                list.removeAll { it.gid in targetIds }
+            }
+        },
+    )
+
+    // 手机端：选择态顶栏直接切换搜索栏，不额外叠加背景遮罩
+    if (!isTablet) {
+        AnimatedVisibility(
+            visible = selectMode,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            SelectionTopBar(
+                selectedCount = checkedInfoMap.size,
+                allSelected = allSelected,
+                onExit = { checkedInfoMap.clear() },
+                onToggleSelectAll = onToggleSelectAll,
+                countText = "已选择 ${checkedInfoMap.size} 项",
+                backdrop = backdrop,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 
-    // 多选底部操作胶囊：4 个均分按钮，进入/退出时整体升起/落下
+    // 多选底部操作栏：平板走底部居中三段式操作条 + 常驻统一提示胶囊（保留竖向坞）；手机端保持原有底部胶囊
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.BottomCenter,
@@ -889,41 +969,24 @@ fun DownloadsTabContent(
             enter = slideInVertically { it / 2 } + fadeIn(),
             exit = slideOutVertically { it / 2 } + fadeOut(),
         ) {
-            fun selectedGids() = checkedInfoMap.keys.toLongArray()
-            SelectionActionBar(
-                actions = listOf(
-                    SelectionAction(icon = MiuixIcons.Play, label = "开始") {
-                        val ids = selectedGids()
-                        checkedInfoMap.clear()
-                        DownloadService.startRangeDownload(ids)
-                    },
-                    SelectionAction(icon = MiuixIcons.Pause, label = "暂停") {
-                        val ids = selectedGids()
-                        checkedInfoMap.clear()
-                        launch { DownloadManager.stopRangeDownload(ids) }
-                    },
-                    SelectionAction(icon = MiuixIcons.Refresh, label = "重下") {
-                        val ids = selectedGids()
-                        checkedInfoMap.clear()
-                        // 先停掉在跑的任务，再重新入队；ensureDownload 会重置进度
-                        launch {
-                            DownloadManager.stopRangeDownload(ids)
-                            DownloadService.startRangeDownload(ids)
-                        }
-                    },
-                    SelectionAction(icon = MiuixIcons.Delete, label = "删除") {
-                        val targets = checkedInfoMap.values.toList()
-                        val targetIds = targets.map { it.gid }
-                        checkedInfoMap.clear()
-                        launch {
-                            confirmRemoveDownloadRange(targets)
-                            list.removeAll { it.gid in targetIds }
-                        }
-                    },
-                ),
-                modifier = Modifier.fillMaxWidth(),
-                backdrop = backdrop,
-            )
+            if (isTablet) {
+                TabletSelectionBottomBar(
+                    selectedCount = checkedInfoMap.size,
+                    allSelected = allSelected,
+                    countText = "已选择 ${checkedInfoMap.size} 项",
+                    onExit = { checkedInfoMap.clear() },
+                    onToggleSelectAll = onToggleSelectAll,
+                    actions = selectionActions,
+                    modifier = Modifier.fillMaxWidth(),
+                    backdrop = backdrop,
+                )
+            } else {
+                SelectionActionBar(
+                    actions = selectionActions,
+                    modifier = Modifier.fillMaxWidth(),
+                    backdrop = backdrop,
+                )
+            }
         }
     }
     // ⋮ 菜单：液态玻璃锚点菜单（「下载标签」通过 GlassSecondaryPopup 展开二级菜单）

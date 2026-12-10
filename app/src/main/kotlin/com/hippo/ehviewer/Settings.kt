@@ -218,8 +218,8 @@ object Settings : DataStorePreferences(null) {
     // 底栏导航项配置（MainNavItems 编码串）；桌面 navItems 同款编解码
     val bottomNavItems = stringPref("bottom_nav_items", "")
 
-    // 大屏导航栏样式：0 = 跟随窗口尺寸（Auto），1 = 侧边导航栏，2 = 悬浮底栏
-    val navBarStyle = intPref("nav_bar_style", 0)
+    // 平板端竖向悬浮坞停靠侧：false = 左下角（默认），true = 右下角
+    val tabletDockOnRight = boolPref("tablet_dock_on_right", false)
     var defaultDownloadLabel by stringOrNullPref("default_download_label")
     var lastUpdateTime by longPref("last_update_time", BuildConfig.COMMIT_TIME)
 

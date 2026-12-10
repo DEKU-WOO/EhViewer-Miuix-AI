@@ -38,7 +38,6 @@ import com.ehviewer.core.network.EhCookieStore
 import com.ehviewer.core.ui.component.LiquidGlassCircleButtonIconSize
 import com.ehviewer.core.ui.component.LiquidGlassCircleButtonSize
 import com.ehviewer.core.ui.component.LiquidGlassNavHighlight
-import com.ehviewer.core.ui.component.LiquidGlassOverlayHighlightDark
 import com.ehviewer.core.ui.theme.DreamyPurplePalette
 import com.google.accompanist.web.WebView
 import com.google.accompanist.web.rememberWebViewState
@@ -57,7 +56,7 @@ import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.material.edgeStroke
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private val GLASS_BLUR_RADIUS = 18.dp
+private val GLASS_BLUR_RADIUS = 4.dp
 
 /**
  * 登录页磨砂按钮着色器：只对返回按钮所在的圆区做渐进模糊，其余像素原样透出。
@@ -148,15 +147,11 @@ fun AnimatedVisibilityScope.WebViewSignInScreen(navigator: DestinationsNavigator
     // 登录页极简：不做顶栏，仅全屏网页内容 + 全局统一规格的液态毛玻璃圆形返回按钮（深色同步采用 #251A38 暮紫玻璃底韵）
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val glassFill = if (isDark) {
-        DreamyPurplePalette.DarkGlassBase.copy(alpha = 0.52f)
+        DreamyPurplePalette.DarkGlassBase.copy(alpha = 0.10f)
     } else {
-        Color.White.copy(alpha = 0.62f)
+        Color.White.copy(alpha = 0.08f)
     }
-    val glassHighlight = if (isDark) {
-        LiquidGlassOverlayHighlightDark
-    } else {
-        LiquidGlassNavHighlight
-    }
+    val glassHighlight = LiquidGlassNavHighlight
     val density = LocalDensity.current
     val blurRadiusPx = with(density) { GLASS_BLUR_RADIUS.toPx() }
     val buttonRadiusPx = with(density) { (LiquidGlassCircleButtonSize / 2).toPx() }

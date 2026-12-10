@@ -45,12 +45,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.ui.component.FadingMarqueeTitle
+import com.ehviewer.core.ui.component.LiquidGlassCircleButton
 import com.ehviewer.core.ui.component.LiquidGlassCircleButtonIconSize
 import com.ehviewer.core.ui.component.LiquidGlassCircleButtonSize
 import com.ehviewer.core.ui.component.LiquidGlassNavHighlight
 import com.ehviewer.core.ui.component.LiquidGlassSurface
 import com.ehviewer.core.ui.component.LocalBackdrop
-import com.ehviewer.core.ui.component.liquidGlassOverlayMaterial
 import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
 import com.ehviewer.core.ui.util.AdaptiveBreakpoints
 import com.ehviewer.core.ui.util.LocalWindowLayout
@@ -63,7 +63,6 @@ import com.ehviewer.core.ui.component.DropdownEntry
 import com.ehviewer.core.ui.component.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SearchBarDefaults
-import top.yukonga.miuix.kmp.glass.GlassIconButton
 import com.ehviewer.core.ui.component.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -130,18 +129,16 @@ fun BoxScope.ReaderAppBars(
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 1) 左侧：与主页搜索栏 / 详情页顶栏完全一致的独立正圆形液态玻璃高光返回钮
-            GlassIconButton(
+            // 1) 左侧：与右侧标题胶囊、主导航栏 100% 同源的清透正圆形液态玻璃返回钮
+            LiquidGlassCircleButton(
                 onClick = { navigator.popBackStack() },
-                inheritTopBarMaterial = false,
                 backdrop = backdrop,
-                material = liquidGlassOverlayMaterial(),
                 size = LiquidGlassCircleButtonSize,
-                stroke = LiquidGlassNavHighlight,
             ) {
                 Icon(
                     imageVector = MiuixIcons.Back,
                     contentDescription = stringResource(id = R.string.desktop_a11y_back),
+                    tint = MiuixTheme.colorScheme.onSurface,
                     modifier = Modifier.size(LiquidGlassCircleButtonIconSize),
                 )
             }

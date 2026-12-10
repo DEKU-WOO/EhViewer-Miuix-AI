@@ -73,7 +73,7 @@ import com.ehviewer.core.ui.component.LiquidGlassCircleButtonIconSize
 import com.ehviewer.core.ui.component.LiquidGlassCircleButtonSize
 import com.ehviewer.core.ui.component.LiquidGlassNavHighlight
 import com.ehviewer.core.ui.component.blurBackdropSource
-import com.ehviewer.core.ui.component.liquidGlassOverlayMaterial
+import com.ehviewer.core.ui.component.liquidGlassClearMaterial
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.util.launchInVM
 import com.ehviewer.core.ui.util.rememberInVM
@@ -403,7 +403,7 @@ private fun DetailTopBarCircleAction(
         modifier = modifier,
         inheritTopBarMaterial = false,
         backdrop = backdrop,
-        material = liquidGlassOverlayMaterial(),
+        material = liquidGlassClearMaterial(),
         size = LiquidGlassCircleButtonSize,
         stroke = LiquidGlassNavHighlight,
         content = content,

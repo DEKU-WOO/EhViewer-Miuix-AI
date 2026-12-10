@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import arrow.core.raise.ensure
 import com.ehviewer.core.i18n.R
@@ -81,6 +82,9 @@ fun SearchFilter(
     onLanguageChange: (Int) -> Unit,
     advancedOption: AdvancedSearchOption,
     onAdvancedOptionChange: (AdvancedSearchOption) -> Unit,
+    reverseOrder: Boolean = false,
+    horizontalPadding: Dp = 16.dp,
+    verticalPadding: Dp = 8.dp,
 ) {
     val any = stringResource(id = R.string.any)
     val languages = remember(any) {
@@ -246,5 +250,8 @@ fun SearchFilter(
             ),
         ),
         modifier = modifier,
+        reverseOrder = reverseOrder,
+        horizontalPadding = horizontalPadding,
+        verticalPadding = verticalPadding,
     )
 }

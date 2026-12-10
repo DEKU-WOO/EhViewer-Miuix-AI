@@ -96,7 +96,7 @@ import com.ehviewer.core.ui.component.LiquidGlassSurface
 import com.ehviewer.core.ui.component.LocalBackdrop
 import com.ehviewer.core.ui.component.SquircleShape
 import com.ehviewer.core.ui.component.blurBackdropSource
-import com.ehviewer.core.ui.component.liquidGlassOverlayMaterial
+import com.ehviewer.core.ui.component.liquidGlassClearMaterial
 import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.theme.activeAccentColor
@@ -106,7 +106,11 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.ehviewer.core.ui.util.LocalBottomBarContentPadding
 import com.ehviewer.core.ui.util.LocalIsPageInViewport
 import com.ehviewer.core.ui.util.LocalIsPageVisible
+import com.ehviewer.core.ui.util.LocalWindowLayout
 import com.hippo.ehviewer.ui.SearchExpandController
+import com.hippo.ehviewer.ui.tablet.TabletSearchOverlay
+import com.hippo.ehviewer.ui.tablet.TabletTopBreathingSpace
+import com.hippo.ehviewer.ui.tablet.isTabletLayout
 import com.ehviewer.core.ui.util.ifNotNullThen
 import com.ehviewer.core.ui.util.ifTrueThen
 import com.ehviewer.core.ui.util.thenIf
@@ -189,6 +193,7 @@ fun SearchBarScreen(
     trailingIcon: @Composable () -> Unit = {},
     subHeader: @Composable (() -> Unit)? = null,
     filter: @Composable (() -> Unit)? = null,
+    tabletFilter: (@Composable () -> Unit)? = filter,
     backdrop: LayerBackdrop? = null,
     /** 多选模式接管顶栏时隐藏搜索栏内容，只保留统一磨砂渐变。 */
     hideSearchBar: Boolean = false,
@@ -354,6 +359,7 @@ fun SearchBarScreen(
         }
     }
     val activeBackdrop = backdrop ?: rememberBlurBackdrop()
+    val isTablet = LocalWindowLayout.current.isTabletLayout
 
     CompositionLocalProvider(LocalBackdrop provides activeBackdrop) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -361,7 +367,11 @@ fun SearchBarScreen(
             val statusBarPadding = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
             val subHeaderHeight = if (subHeader != null) 40.dp else 0.dp
             val compactBarHeight = 48.dp
-            val fullBarHeight = SearchBarDefaults.InputFieldMinHeight + 16.dp + subHeaderHeight
+            val fullBarHeight = if (isTablet) {
+                TabletTopBreathingSpace
+            } else {
+                SearchBarDefaults.InputFieldMinHeight + 16.dp + subHeaderHeight
+            }
             // 折叠阈值必须与顶栏完整高度同口径，否则带分类条时折叠进度永远到不了终态
             val collapseThresholdPx = with(density) { fullBarHeight.toPx() }
             val currentCollapseThresholdPx by rememberUpdatedState(collapseThresholdPx)
@@ -387,12 +397,16 @@ fun SearchBarScreen(
                     Box(modifier = Modifier.fillMaxWidth()) {
                         // 只对状态栏条带做渐进模糊：搜索胶囊自身已是玻璃材质，若整条顶栏再模糊一次，
                         // 胶囊与其周边会出现双层模糊和模糊强度断层。
-                        if (!expanded) {
+                        if (!expanded || isTablet) {
                             // matchParentSize 让渐变只做绘制、不参与顶栏高度测量；
-                            // requiredHeight 允许渐变层向下溢出绘制，避免把列表内容整体顶下去。
+                            // 平板端遮罩总高度严格锁定在 statusBarPadding + TabletTopBreathingSpace 内，
+                            // 绝不向下溢出压盖首行画廊卡片；手机端保留原有的 8.dp 缓冲带。
                             Box(modifier = Modifier.matchParentSize()) {
-                                // 总高度保持收紧：状态栏 + 搜索栏 + 8dp 缓冲带
-                                val scrimTotalDp = statusBarPadding + fullBarHeight + TopScrimExtraHeight
+                                val scrimTotalDp = if (isTablet) {
+                                    statusBarPadding + TabletTopBreathingSpace
+                                } else {
+                                    statusBarPadding + fullBarHeight + TopScrimExtraHeight
+                                }
                                 if (isPageInViewport && activeBackdrop != null && isRuntimeShaderSupported()) {
                                     Box(
                                         modifier = Modifier
@@ -469,6 +483,27 @@ fun SearchBarScreen(
                     }
                 },
             )
+            if (isTablet) {
+                TabletSearchOverlay(
+                    expanded = expanded,
+                    onDismiss = {
+                        showImageSearchPopup = false
+                        hideSearchView()
+                    },
+                    onApplySearch = ::onApplySearch,
+                    searchFieldState = searchFieldState,
+                    placeholder = searchFieldHint,
+                    suggestions = mSuggestionList,
+                    onDeleteSuggestion = ::deleteKeyword,
+                    backdrop = activeBackdrop,
+                    tabletFilter = tabletFilter,
+                    imageSearchExpanded = showImageSearchPopup,
+                    onImageSearchExpandedChange = { showImageSearchPopup = it },
+                    selectedImageUri = selectedImageUri,
+                    onPickImage = ::pickImageForSearch,
+                    onStartImageSearch = ::startImageSearch,
+                )
+            } else {
             // https://issuetracker.google.com/337191298
             // Workaround for can't exit SearchBar due to refocus in non-touch mode
             Box(Modifier.size(1.dp).focusable())
@@ -987,6 +1022,7 @@ fun SearchBarScreen(
                     }
                 }
             }
+            }
         }
     }
 }
@@ -1055,7 +1091,7 @@ fun SearchBarCircleAction(
         modifier = modifier,
         inheritTopBarMaterial = false,
         backdrop = backdrop,
-        material = liquidGlassOverlayMaterial(),
+        material = liquidGlassClearMaterial(),
         size = SearchBarActionSize,
         stroke = LiquidGlassNavHighlight,
         content = content,
@@ -1073,7 +1109,7 @@ private fun CollapsedCircleAction(
         onClick = onClick,
         inheritTopBarMaterial = false,
         backdrop = backdrop,
-        material = liquidGlassOverlayMaterial(),
+        material = liquidGlassClearMaterial(),
         size = SearchBarActionSize,
         stroke = LiquidGlassNavHighlight,
         content = content,

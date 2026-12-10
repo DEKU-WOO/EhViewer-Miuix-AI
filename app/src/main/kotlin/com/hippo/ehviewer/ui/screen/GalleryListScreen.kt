@@ -80,6 +80,7 @@ import com.ehviewer.core.model.BaseGalleryInfo
 import com.ehviewer.core.ui.component.SelectionAction
 import com.ehviewer.core.ui.component.SelectionActionBar
 import com.ehviewer.core.ui.component.SelectionTopBar
+import com.ehviewer.core.ui.component.TabletSelectionBottomBar
 import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.theme.activeAccentColor
@@ -87,6 +88,7 @@ import com.ehviewer.core.ui.icons.EhIcons
 import com.ehviewer.core.ui.icons.filled.Bookmarks
 import com.ehviewer.core.ui.icons.filled.MenuBook
 import com.ehviewer.core.ui.util.LocalIsPageVisible
+import com.ehviewer.core.ui.util.LocalWindowLayout
 import com.ehviewer.core.ui.util.TransitionsVisibilityScope
 import com.ehviewer.core.ui.util.thenIf
 import com.ehviewer.core.util.launch
@@ -125,6 +127,10 @@ import com.hippo.ehviewer.ui.main.SearchFilterStore
 import com.hippo.ehviewer.ui.main.SelectableGalleryItem
 import com.hippo.ehviewer.ui.navToReader
 import com.hippo.ehviewer.ui.startDownload
+import com.hippo.ehviewer.ui.tablet.RegisterTabletDockSpec
+import com.hippo.ehviewer.ui.tablet.TabletDockController
+import com.hippo.ehviewer.ui.tablet.TabletPageDockSpec
+import com.hippo.ehviewer.ui.tablet.isTabletLayout
 import com.hippo.ehviewer.ui.tools.DialogState
 import com.hippo.ehviewer.ui.tools.awaitInputTextWithCheckBox
 import com.hippo.ehviewer.util.FavouriteStatusRouter
@@ -447,6 +453,122 @@ private fun GalleryListBody(
         quickSearchMenuShow = false
     }
 
+    val isTablet = LocalWindowLayout.current.isTabletLayout
+    LaunchedEffect(isTablet, selectMode) {
+        if (isTablet && selectMode) {
+            TabletDockController.dismissAll()
+        }
+    }
+    if (isTablet) {
+        RegisterTabletDockSpec(
+            visible = isPageVisible,
+            spec = TabletPageDockSpec(
+                ownerKey = ownerKey,
+                hasSearch = true,
+                searchExpanded = searchBarExpanded,
+                onSetSearchExpanded = {
+                    searchBarExpanded = it
+                    if (it) checkedInfoMap.clear()
+                },
+                moreMenuEntries = if (isTopList) listOf(toplistEntry) else emptyList(),
+                moreMenuCustomContent = if (!isTopList) {
+                    { onDismiss ->
+                        quickSearchList.forEachIndexed { index, item ->
+                            key(item.id) {
+                                QuickSearchMenuRow(
+                                    name = item.name,
+                                    selected = urlBuilder.equalsQuickSearch(item),
+                                    actionsVisible = quickSearchActionsId == item.id,
+                                    editing = quickSearchEditingId == item.id,
+                                    editValue = quickSearchEditingValue,
+                                    onEditValueChange = { quickSearchEditingValue = it },
+                                    focusRequester = quickSearchEditFocus,
+                                    isFirst = index == 0,
+                                    onClick = {
+                                        when {
+                                            quickSearchEditingId == item.id -> Unit
+                                            quickSearchEditingId != null -> commitQuickSearchRename()
+                                            quickSearchActionsId == item.id -> quickSearchActionsId = null
+                                            else -> {
+                                                commitQuickSearchRename()
+                                                quickSearchActionsId = null
+                                                onDismiss()
+                                                if (urlBuilder.mode == MODE_WHATS_HOT) {
+                                                    val builder = ListUrlBuilder(item).apply {
+                                                        language = SearchFilterStore.language
+                                                    }
+                                                    navigate(builder.asDst())
+                                                } else {
+                                                    session?.markExplicitNetworkRefresh()
+                                                    urlBuilder = ListUrlBuilder(item).apply {
+                                                        language = SearchFilterStore.language
+                                                    }
+                                                    data.refresh()
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onLongClick = {
+                                        if (quickSearchEditingId != null) commitQuickSearchRename()
+                                        quickSearchActionsId = if (quickSearchActionsId == item.id) null else item.id
+                                    },
+                                    onEdit = {
+                                        quickSearchActionsId = null
+                                        quickSearchEditingId = item.id
+                                        quickSearchEditingValue = TextFieldValue(
+                                            text = item.name,
+                                            selection = TextRange(0, item.name.length),
+                                        )
+                                    },
+                                    onDelete = {
+                                        quickSearchActionsId = null
+                                        if (quickSearchEditingId == item.id) quickSearchEditingId = null
+                                        quickSearchList.removeAll { it.id == item.id }
+                                        launch { EhDB.deleteQuickSearch(item) }
+                                    },
+                                    onCommitEdit = { commitQuickSearchRename() },
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (quickSearchEditingId != null) commitQuickSearchRename()
+                                    quickSearchActionsId = null
+                                    onDismiss()
+                                    saveCurrentQuickSearch()
+                                }
+                                .padding(
+                                    start = 20.dp,
+                                    end = 20.dp,
+                                    top = if (quickSearchList.isEmpty()) 20.dp else 12.dp,
+                                    bottom = 20.dp,
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Add,
+                                contentDescription = null,
+                                tint = activeAccentColor(),
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = stringResource(R.string.add_quick_search_dialog_title),
+                                fontSize = MiuixTheme.textStyles.body1.fontSize,
+                                fontWeight = FontWeight.Medium,
+                                color = MiuixTheme.colorScheme.onSurfaceContainer,
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+            ),
+        )
+    }
+
     SearchBarScreen(
         onApplySearch = ::onApplySearch,
         expanded = searchBarExpanded,
@@ -497,6 +619,19 @@ private fun GalleryListBody(
                 onLanguageChange = { SearchFilterStore.language = it },
                 advancedOption = SearchFilterStore.advancedOption,
                 onAdvancedOptionChange = { SearchFilterStore.advancedOption = it },
+            )
+        },
+        tabletFilter = {
+            SearchFilter(
+                category = SearchFilterStore.category,
+                onCategoryChange = { SearchFilterStore.category = it },
+                language = SearchFilterStore.language,
+                onLanguageChange = { SearchFilterStore.language = it },
+                advancedOption = SearchFilterStore.advancedOption,
+                onAdvancedOptionChange = { SearchFilterStore.advancedOption = it },
+                reverseOrder = true,
+                horizontalPadding = 0.dp,
+                verticalPadding = 0.dp,
             )
         },
     ) { contentPadding ->
@@ -593,22 +728,68 @@ private fun GalleryListBody(
         )
     }
 
-    // 选择态：顶部选择栏覆盖搜索栏，底部悬浮胶囊操作栏（仅覆盖绘制，不拦截列表滚动）
+    // 选择态：平板走底部居中三段式操作条 + 正上方常驻统一提示胶囊（保留竖向坞）；手机端保持原有顶栏+底栏
     Box(modifier = Modifier.fillMaxSize()) {
-        if (selectMode) {
-            val snapshotItems = data.itemSnapshotList.items
-            val allSelected = snapshotItems.isNotEmpty() && snapshotItems.all { it.gid in checkedInfoMap }
+        val snapshotItems = data.itemSnapshotList.items
+        val allSelected = snapshotItems.isNotEmpty() && snapshotItems.all { it.gid in checkedInfoMap }
+        val onToggleSelectAll = {
+            if (allSelected) {
+                checkedInfoMap.clear()
+            } else {
+                snapshotItems.forEach { checkedInfoMap[it.gid] = it }
+            }
+        }
+        val selectionActions = listOf(
+            SelectionAction(
+                icon = EhIcons.Default.MenuBook,
+                label = stringResource(R.string.read),
+                // 多选时无法确定要读哪一本，仅在单选时可用
+                enabled = checkedInfoMap.size == 1,
+                onClick = {
+                    checkedInfoMap.values.singleOrNull()?.let { info ->
+                        checkedInfoMap.clear()
+                        launch {
+                            EhDB.putHistoryInfo(info)
+                            navToReader(info)
+                        }
+                    }
+                },
+            ),
+            SelectionAction(
+                icon = MiuixIcons.Download,
+                label = stringResource(R.string.download),
+                onClick = {
+                    val infos = checkedInfoMap.values.toList()
+                    checkedInfoMap.clear()
+                    launch { runSwallowingWithUI { startDownload(false, *infos.toTypedArray()) } }
+                },
+            ),
+            SelectionAction(
+                icon = MiuixIcons.Favorites,
+                label = stringResource(R.string.favourite),
+                onClick = {
+                    val infos = checkedInfoMap.values.toList()
+                    checkedInfoMap.clear()
+                    launch {
+                        runSwallowingWithUI {
+                            // 默认收藏夹：优先用户默认分类，未设置时落到第一分类；未登录写入本地收藏
+                            if (Settings.hasSignedIn.value) {
+                                val dstCat = Settings.defaultFavSlot.value.let { if (it in 0..9) it else 0 }
+                                EhEngine.addFavorites(infos.map { it.gid to it.token }, dstCat)
+                            } else {
+                                EhDB.putLocalFavorites(infos)
+                            }
+                        }
+                    }
+                },
+            ),
+        )
+        if (!isTablet && selectMode) {
             SelectionTopBar(
                 selectedCount = checkedInfoMap.size,
                 allSelected = allSelected,
                 onExit = { checkedInfoMap.clear() },
-                onToggleSelectAll = {
-                    if (allSelected) {
-                        checkedInfoMap.clear()
-                    } else {
-                        snapshotItems.forEach { checkedInfoMap[it.gid] = it }
-                    }
-                },
+                onToggleSelectAll = onToggleSelectAll,
                 countText = "已选择 ${checkedInfoMap.size} 项",
                 backdrop = backdrop,
                 modifier = Modifier.fillMaxWidth(),
@@ -622,54 +803,22 @@ private fun GalleryListBody(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth(),
         ) {
-            SelectionActionBar(
-                actions = listOf(
-                    SelectionAction(
-                        icon = EhIcons.Default.MenuBook,
-                        label = stringResource(R.string.read),
-                        // 多选时无法确定要读哪一本，仅在单选时可用
-                        enabled = checkedInfoMap.size == 1,
-                        onClick = {
-                            checkedInfoMap.values.singleOrNull()?.let { info ->
-                                checkedInfoMap.clear()
-                                launch {
-                                    EhDB.putHistoryInfo(info)
-                                    navToReader(info)
-                                }
-                            }
-                        },
-                    ),
-                    SelectionAction(
-                        icon = MiuixIcons.Download,
-                        label = stringResource(R.string.download),
-                        onClick = {
-                            val infos = checkedInfoMap.values.toList()
-                            checkedInfoMap.clear()
-                            launch { runSwallowingWithUI { startDownload(false, *infos.toTypedArray()) } }
-                        },
-                    ),
-                    SelectionAction(
-                        icon = MiuixIcons.Favorites,
-                        label = stringResource(R.string.favourite),
-                        onClick = {
-                            val infos = checkedInfoMap.values.toList()
-                            checkedInfoMap.clear()
-                            launch {
-                                runSwallowingWithUI {
-                                    // 默认收藏夹：优先用户默认分类，未设置时落到第一分类；未登录写入本地收藏
-                                    if (Settings.hasSignedIn.value) {
-                                        val dstCat = Settings.defaultFavSlot.value.let { if (it in 0..9) it else 0 }
-                                        EhEngine.addFavorites(infos.map { it.gid to it.token }, dstCat)
-                                    } else {
-                                        EhDB.putLocalFavorites(infos)
-                                    }
-                                }
-                            }
-                        },
-                    ),
-                ),
-                backdrop = backdrop,
-            )
+            if (isTablet) {
+                TabletSelectionBottomBar(
+                    selectedCount = checkedInfoMap.size,
+                    allSelected = allSelected,
+                    countText = "已选择 ${checkedInfoMap.size} 项",
+                    onExit = { checkedInfoMap.clear() },
+                    onToggleSelectAll = onToggleSelectAll,
+                    actions = selectionActions,
+                    backdrop = backdrop,
+                )
+            } else {
+                SelectionActionBar(
+                    actions = selectionActions,
+                    backdrop = backdrop,
+                )
+            }
         }
         // 榜单时间范围：以图标为锚点的液态玻璃菜单
         Box(Modifier.fillMaxSize()) {
