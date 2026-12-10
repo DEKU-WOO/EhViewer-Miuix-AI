@@ -304,21 +304,11 @@ fun AnimatedVisibilityScope.AiTranslationScreen(navigator: DestinationsNavigator
         showSnackbar(cacheCleared)
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            BlurredBar(
-                backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-            ) {
-                TopAppBar(
-                    title = stringResource(id = R.string.settings_ai_translation),
-                    navigationIcon = { NavigationIcon() },
-                    scrollBehavior = scrollBehavior,
-                    color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
-                )
-            }
-        },
+    SettingsPageScaffold(
+        title = stringResource(id = R.string.settings_ai_translation),
+        scrollBehavior = scrollBehavior,
+        backdrop = backdrop,
+        onBack = { navigator.popBackStack() },
     ) { paddingValues ->
         Box(
             modifier = Modifier

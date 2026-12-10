@@ -108,7 +108,8 @@ import com.ehviewer.core.ui.util.LocalIsPageInViewport
 import com.ehviewer.core.ui.util.LocalIsPageVisible
 import com.ehviewer.core.ui.util.LocalWindowLayout
 import com.hippo.ehviewer.ui.SearchExpandController
-import com.hippo.ehviewer.ui.tablet.TabletSearchOverlay
+import com.hippo.ehviewer.ui.tablet.RegisterTabletSearchSpec
+import com.hippo.ehviewer.ui.tablet.TabletSearchOverlaySpec
 import com.hippo.ehviewer.ui.tablet.TabletTopBreathingSpace
 import com.hippo.ehviewer.ui.tablet.isTabletLayout
 import com.ehviewer.core.ui.util.ifNotNullThen
@@ -312,11 +313,23 @@ fun SearchBarScreen(
     }
 
     var prevExpanded by remember { mutableStateOf(expanded) }
+    var showImageSearchPopup by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(expanded) {
-        if (prevExpanded && !expanded && filter != null) {
-            onPersistFilter()
+        if (!expanded) {
+            showImageSearchPopup = false
+            if (prevExpanded && filter != null) {
+                onPersistFilter()
+            }
         }
         prevExpanded = expanded
+    }
+
+    fun closeTabletSearch() {
+        showImageSearchPopup = false
+        if (filter != null) {
+            onPersistFilter()
+        }
+        onExpandedChange(false)
     }
 
     if (filter != null) {
@@ -328,7 +341,6 @@ fun SearchBarScreen(
             }
         }
     }
-    var showImageSearchPopup by rememberSaveable { mutableStateOf(false) }
     var selectedImageUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     val imageSearchAnchor = rememberGlassPopupAnchor()
     val uiScope = rememberCoroutineScope()
@@ -348,8 +360,7 @@ fun SearchBarScreen(
         val uri = selectedImageUri ?: return
         uiScope.launch {
             val hash = withIOContext { uri.toOkioPath().sha1() }
-            showImageSearchPopup = false
-            hideSearchView()
+            closeTabletSearch()
             navigate(
                 ListUrlBuilder(
                     mode = MODE_IMAGE_SEARCH,
@@ -484,24 +495,22 @@ fun SearchBarScreen(
                 },
             )
             if (isTablet) {
-                TabletSearchOverlay(
-                    expanded = expanded,
-                    onDismiss = {
-                        showImageSearchPopup = false
-                        hideSearchView()
-                    },
-                    onApplySearch = ::onApplySearch,
-                    searchFieldState = searchFieldState,
-                    placeholder = searchFieldHint,
-                    suggestions = mSuggestionList,
-                    onDeleteSuggestion = ::deleteKeyword,
-                    backdrop = activeBackdrop,
-                    tabletFilter = tabletFilter,
-                    imageSearchExpanded = showImageSearchPopup,
-                    onImageSearchExpandedChange = { showImageSearchPopup = it },
-                    selectedImageUri = selectedImageUri,
-                    onPickImage = ::pickImageForSearch,
-                    onStartImageSearch = ::startImageSearch,
+                RegisterTabletSearchSpec(
+                    spec = TabletSearchOverlaySpec(
+                        ownerKey = ownerKey,
+                        searchFieldState = searchFieldState,
+                        placeholder = searchFieldHint,
+                        suggestions = mSuggestionList,
+                        onDeleteSuggestion = ::deleteKeyword,
+                        onApplySearch = ::onApplySearch,
+                        onDismiss = ::closeTabletSearch,
+                        tabletFilter = tabletFilter,
+                        imageSearchExpanded = showImageSearchPopup,
+                        onImageSearchExpandedChange = { showImageSearchPopup = it },
+                        selectedImageUri = selectedImageUri,
+                        onPickImage = ::pickImageForSearch,
+                        onStartImageSearch = ::startImageSearch,
+                    ),
                 )
             } else {
             // https://issuetracker.google.com/337191298

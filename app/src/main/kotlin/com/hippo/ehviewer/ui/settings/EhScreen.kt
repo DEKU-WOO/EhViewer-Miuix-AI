@@ -109,20 +109,11 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
     fun launchSnackBar(content: String) = launch { snackbar(content) }
     val hasSignedIn by Settings.hasSignedIn.collectAsState()
     val backdrop = rememberBlurBackdrop()
-    Scaffold(
-        topBar = {
-            BlurredBar(
-                backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-            ) {
-                TopAppBar(
-                    title = stringResource(id = R.string.settings_eh),
-                    navigationIcon = { NavigationIcon() },
-                    scrollBehavior = scrollBehavior,
-                    color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
-                )
-            }
-        },
+    SettingsPageScaffold(
+        title = stringResource(id = R.string.settings_eh),
+        scrollBehavior = scrollBehavior,
+        backdrop = backdrop,
+        onBack = { navigator.popBackStack() },
     ) { paddingValues ->
         val copiedToClipboard = stringResource(id = R.string.copied_to_clipboard)
         Box(

@@ -51,20 +51,11 @@ fun AnimatedVisibilityScope.PrivacyScreen(navigator: DestinationsNavigator) = Sc
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
     fun launchSnackbar(message: String) = launch { snackbar(message) }
-    Scaffold(
-        topBar = {
-            BlurredBar(
-                backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-            ) {
-                TopAppBar(
-                    title = stringResource(id = R.string.settings_privacy),
-                    navigationIcon = { NavigationIcon() },
-                    scrollBehavior = scrollBehavior,
-                    color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
-                )
-            }
-        },
+    SettingsPageScaffold(
+        title = stringResource(id = R.string.settings_privacy),
+        scrollBehavior = scrollBehavior,
+        backdrop = backdrop,
+        onBack = { navigator.popBackStack() },
     ) { paddingValues ->
         Box(
             modifier = Modifier

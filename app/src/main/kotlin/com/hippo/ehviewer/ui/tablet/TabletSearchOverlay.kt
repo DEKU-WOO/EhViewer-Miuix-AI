@@ -1,37 +1,26 @@
 package com.hippo.ehviewer.ui.tablet
 
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,7 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
@@ -64,6 +52,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -88,8 +78,6 @@ import com.ehviewer.core.ui.liquid.lens
 import com.ehviewer.core.ui.liquid.vibrancy
 import com.ehviewer.core.ui.theme.DreamyPurplePalette
 import com.ehviewer.core.ui.theme.activeAccentColor
-import com.hippo.ehviewer.Settings
-import com.hippo.ehviewer.collectAsState
 import com.hippo.ehviewer.ui.screen.Suggestion
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -106,53 +94,25 @@ import top.yukonga.miuix.kmp.material.edgeStroke
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private val TabletSearchCapsuleHeight = 48.dp
-private val TabletColumnGap = 14.dp
-private val TabletFilterColumnWidth = 314.dp
-private val TabletHistoryColumnWidth = 212.dp
-private val TabletImageSearchPillHeight = 36.dp
-private val TabletSearchPanelsGap = 12.dp
+internal val TabletColumnGap = 14.dp
+internal val TabletFilterColumnWidth = 314.dp
+internal val TabletHistoryColumnWidth = 212.dp
+internal val TabletImageSearchPillHeight = 36.dp
+internal val TabletSearchPanelsGap = 12.dp
+internal val TabletHistoryRowMinHeight = 38.dp
+internal const val TABLET_SEARCH_PLACEHOLDER = "EhViewer AI"
 
 /**
- * 平板端「角落生长式」无底板搜索展开层 + 「以图搜图」原地向上生长变形：
- * - 底层全屏淡模糊遮罩（点击空白处收起并持久化筛选条件）；
- * - 底部固定宽度（540.dp）通透液态玻璃搜索胶囊，软键盘弹出时通过 imePadding 整体垂直上移不压缩左右；
- * - 上方双栏角落生长区（按停靠侧自动水平镜像）：
- *   1) 筛选列：完全透明无外层底板，自下而上倒序排布（最底行通栏以图搜图按钮 + 11 分类胶囊 + 顶部开关行），
- *      点击「以图搜图」原地向上拉伸变形为与筛选区等宽等高的磨砂玻璃卡片；
- *   2) 搜索历史列：无胶囊无底板纯文字，自下而上排列，通过 onSizeChanged 测量高度严格封顶（严禁 IntrinsicSize.Max）。
+ * 平板搜索展开态全屏淡模糊遮罩：点击任意空白区域走统一收口关闭搜索。
  */
 @Composable
-fun TabletSearchOverlay(
+internal fun TabletSearchScrim(
     expanded: Boolean,
-    onDismiss: () -> Unit,
-    onApplySearch: () -> Unit,
-    searchFieldState: TextFieldState,
-    placeholder: String,
-    suggestions: List<Suggestion>,
-    onDeleteSuggestion: (String) -> Unit,
     backdrop: Backdrop?,
-    tabletFilter: (@Composable () -> Unit)?,
-    imageSearchExpanded: Boolean,
-    onImageSearchExpandedChange: (Boolean) -> Unit,
-    selectedImageUri: Uri?,
-    onPickImage: () -> Unit,
-    onStartImageSearch: () -> Unit,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val dockOnRight by Settings.tabletDockOnRight.collectAsState()
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    val density = LocalDensity.current
-
-    // 返回键：搜索分支（以图搜图优先于搜索态，收起搜索时自动回调 onDismiss -> SearchFilterStore.persist()）
-    BackHandler(enabled = expanded && imageSearchExpanded) {
-        onImageSearchExpandedChange(false)
-    }
-    BackHandler(enabled = expanded && !imageSearchExpanded) {
-        onDismiss()
-    }
-
-    // 底层全屏淡模糊遮罩
     AnimatedVisibility(
         visible = expanded,
         enter = fadeIn(animationSpec = tween(TABLET_PANEL_OPEN_MS)),
@@ -174,203 +134,62 @@ fun TabletSearchOverlay(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                ) {
-                    if (imageSearchExpanded) {
-                        onImageSearchExpandedChange(false)
-                    }
-                    onDismiss()
-                },
+                    onClick = onDismiss,
+                ),
         )
-    }
-
-    // 底部角落生长主体：软键盘弹出时作为整体垂直上移至键盘正上方，绝不压缩左右宽度与排版比例
-    val navBarBottomPadding = WindowInsets.navigationBars
-        .only(WindowInsetsSides.Bottom)
-        .asPaddingValues()
-        .calculateBottomPadding()
-    val dockBottomPadding = tabletDockBottomPadding(navBarBottomPadding)
-    val dockOccupiedEdge = TabletDockHorizontalMargin + TabletDockWidth + TabletDockSearchGap
-
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .imePadding()
-            .padding(
-                start = if (!dockOnRight) dockOccupiedEdge else TabletDockHorizontalMargin,
-                end = if (dockOnRight) dockOccupiedEdge else TabletDockHorizontalMargin,
-                bottom = dockBottomPadding,
-            ),
-    ) {
-        val availableWidth = maxWidth
-        val capsuleWidth = minOf(TabletSearchCapsuleWidth, availableWidth)
-        val hasFilter = tabletFilter != null
-        val filterColWidth = if (hasFilter) {
-            minOf(TabletFilterColumnWidth, (capsuleWidth - TabletColumnGap - 160.dp).coerceAtLeast(240.dp))
-        } else {
-            0.dp
-        }
-        val historyColWidth = if (hasFilter) {
-            (capsuleWidth - filterColWidth - TabletColumnGap).coerceAtLeast(160.dp)
-        } else {
-            minOf(TabletHistoryColumnWidth + 120.dp, capsuleWidth)
-        }
-
-        val containerAlignment = if (dockOnRight) Alignment.BottomEnd else Alignment.BottomStart
-        val columnAlignment = if (dockOnRight) Alignment.End else Alignment.Start
-
-        var filterAreaHeightPx by remember { mutableIntStateOf(0) }
-        val filterAreaHeightDp = with(density) { filterAreaHeightPx.toDp() }
-        val historyMaxHeightDp = when {
-            hasFilter && filterAreaHeightDp > 0.dp -> filterAreaHeightDp
-            hasFilter -> 260.dp
-            else -> 280.dp
-        }
-
-        Column(
-            modifier = Modifier
-                .align(containerAlignment)
-                .width(capsuleWidth),
-            horizontalAlignment = columnAlignment,
-            verticalArrangement = Arrangement.spacedBy(TabletSearchPanelsGap),
-        ) {
-            // ── 上方双栏「角落生长」悬浮区（严禁对父 Row 使用 IntrinsicSize.Max） ──
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(
-                    TabletColumnGap,
-                    if (dockOnRight) Alignment.End else Alignment.Start,
-                ),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                @Composable
-                fun FilterColumnSlot() {
-                    if (!hasFilter) return
-                    AnimatedVisibility(
-                        visible = expanded,
-                        enter = fadeIn(
-                            animationSpec = tween(
-                                durationMillis = TABLET_PANEL_OPEN_MS,
-                                delayMillis = 100,
-                                easing = FastOutSlowInEasing,
-                            ),
-                        ) + slideInVertically(
-                            animationSpec = tween(
-                                durationMillis = TABLET_PANEL_OPEN_MS,
-                                delayMillis = 100,
-                                easing = FastOutSlowInEasing,
-                            ),
-                            initialOffsetY = { it / 5 },
-                        ),
-                        exit = fadeOut(
-                            animationSpec = tween(durationMillis = TABLET_PANEL_CLOSE_MS),
-                        ) + slideOutVertically(
-                            animationSpec = tween(durationMillis = TABLET_PANEL_CLOSE_MS),
-                            targetOffsetY = { it / 6 },
-                        ),
-                    ) {
-                        TabletFilterColumnWithMorphImageSearch(
-                            width = filterColWidth,
-                            backdrop = backdrop,
-                            tabletFilter = tabletFilter,
-                            imageSearchExpanded = imageSearchExpanded,
-                            onImageSearchExpandedChange = onImageSearchExpandedChange,
-                            selectedImageUri = selectedImageUri,
-                            onPickImage = onPickImage,
-                            onStartImageSearch = onStartImageSearch,
-                            onMeasuredHeightPx = { filterAreaHeightPx = it },
-                        )
-                    }
-                }
-
-                @Composable
-                fun HistoryColumnSlot() {
-                    AnimatedVisibility(
-                        visible = expanded,
-                        enter = fadeIn(
-                            animationSpec = tween(
-                                durationMillis = TABLET_PANEL_OPEN_MS,
-                                delayMillis = 190,
-                                easing = FastOutSlowInEasing,
-                            ),
-                        ) + slideInVertically(
-                            animationSpec = tween(
-                                durationMillis = TABLET_PANEL_OPEN_MS,
-                                delayMillis = 190,
-                                easing = FastOutSlowInEasing,
-                            ),
-                            initialOffsetY = { it / 4 },
-                        ),
-                        exit = fadeOut(
-                            animationSpec = tween(durationMillis = TABLET_PANEL_CLOSE_MS),
-                        ) + slideOutVertically(
-                            animationSpec = tween(durationMillis = TABLET_PANEL_CLOSE_MS),
-                            targetOffsetY = { it / 6 },
-                        ),
-                    ) {
-                        TabletSearchHistoryColumn(
-                            width = historyColWidth,
-                            maxHeight = historyMaxHeightDp,
-                            suggestions = suggestions,
-                            onDeleteSuggestion = onDeleteSuggestion,
-                        )
-                    }
-                }
-
-                // 停靠左侧：筛选列居左（外侧）+ 历史列居右（内侧）；停靠右侧：完整水平镜像
-                if (!dockOnRight) {
-                    FilterColumnSlot()
-                    HistoryColumnSlot()
-                } else {
-                    HistoryColumnSlot()
-                    FilterColumnSlot()
-                }
-            }
-
-            // ── 底部固定宽度通透液态玻璃搜索胶囊 ──
-            AnimatedVisibility(
-                visible = expanded,
-                enter = fadeIn(
-                    animationSpec = tween(TABLET_PANEL_OPEN_MS, easing = FastOutSlowInEasing),
-                ) + slideInHorizontally(
-                    animationSpec = tween(TABLET_PANEL_OPEN_MS, easing = FastOutSlowInEasing),
-                    initialOffsetX = { if (dockOnRight) it / 4 else -it / 4 },
-                ),
-                exit = fadeOut(
-                    animationSpec = tween(TABLET_PANEL_CLOSE_MS),
-                ) + slideOutHorizontally(
-                    animationSpec = tween(TABLET_PANEL_CLOSE_MS),
-                    targetOffsetX = { if (dockOnRight) it / 5 else -it / 5 },
-                ),
-            ) {
-                TabletSearchInputCapsule(
-                    width = capsuleWidth,
-                    searchFieldState = searchFieldState,
-                    placeholder = placeholder,
-                    backdrop = backdrop,
-                    onApplySearch = {
-                        onImageSearchExpandedChange(false)
-                        onDismiss()
-                        onApplySearch()
-                    },
-                )
-            }
-        }
     }
 }
 
+/**
+ * 平板端「原地一体化拉长变形」搜索按钮 / 输入框胶囊：
+ * - 折叠态为 54.dp × 54.dp 正圆形清透玻璃搜索按钮；
+ * - 点击后以原有外侧边缘为锚点直接向内侧平滑拉长为 [expandedWidth] × 54.dp 搜索胶囊
+ *   （停靠左下角向右拉长，停靠右下角向左拉长）；
+ * - 唯一一颗放大镜图标始终固定在原圆形按钮中心位置纹丝不动，拉长后平滑浮现 `EhViewer AI` 提示字样并唤起输入法；
+ * - 展开态再次点击放大镜区域走统一关闭收口，收起搜索并清除焦点与软键盘。
+ */
 @Composable
-private fun TabletSearchInputCapsule(
-    width: Dp,
-    searchFieldState: TextFieldState,
-    placeholder: String,
+internal fun TabletMorphingSearchPill(
+    expanded: Boolean,
+    hasSearch: Boolean,
+    dockOnRight: Boolean,
+    expandedWidth: Dp,
+    searchSpec: TabletSearchOverlaySpec?,
     backdrop: Backdrop?,
-    onApplySearch: () -> Unit,
+    onToggleSearch: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val accent = activeAccentColor()
     val focusRequester = remember { FocusRequester() }
-    val query = searchFieldState.text.toString()
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
 
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+    val morphProgress by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = if (expanded) TABLET_PANEL_OPEN_MS else TABLET_PANEL_CLOSE_MS,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "TabletSearchPillMorph",
+    )
+
+    val currentWidth = lerp(TabletDockWidth, expandedWidth.coerceAtLeast(TabletDockWidth), morphProgress)
+    val inputAlpha = ((morphProgress - 0.18f) / 0.82f).coerceIn(0f, 1f)
+
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        } else {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+        }
+    }
+
+    val searchTint = when {
+        !hasSearch -> MiuixTheme.colorScheme.onSurface.copy(alpha = 0.32f)
+        expanded -> accent
+        else -> MiuixTheme.colorScheme.onSurface
     }
 
     LiquidGlassSurface(
@@ -380,63 +199,120 @@ private fun TabletSearchInputCapsule(
         refractionAmount = 16.dp,
         highlight = LiquidGlassNavHighlight,
         containerColor = MiuixTheme.colorScheme.surfaceContainer,
-        modifier = Modifier
-            .width(width)
-            .height(TabletSearchCapsuleHeight),
+        enabled = hasSearch,
+        modifier = modifier
+            .width(currentWidth)
+            .height(TabletDockWidth),
         backdrop = backdrop,
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = MiuixIcons.Search,
-                contentDescription = null,
-                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = placeholder,
-                        style = MiuixTheme.textStyles.body2.copy(fontSize = 14.sp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+            @Composable
+            fun FixedSearchIconButton() {
+                Box(
+                    modifier = Modifier
+                        .size(TabletDockWidth)
+                        .clip(CircleShape)
+                        .clickable(
+                            enabled = hasSearch,
+                            role = Role.Button,
+                            onClick = onToggleSearch,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = MiuixIcons.Search,
+                        contentDescription = null,
+                        tint = searchTint,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
-                BasicTextField(
-                    value = query,
-                    onValueChange = { searchFieldState.setTextAndPlaceCursorAtEnd(it) },
-                    singleLine = true,
-                    textStyle = MiuixTheme.textStyles.body2.copy(
-                        fontSize = 14.sp,
-                        color = MiuixTheme.colorScheme.onSurface,
-                    ),
-                    cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onApplySearch() }),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester),
-                )
             }
-            if (query.isNotEmpty()) {
-                Spacer(modifier = Modifier.width(8.dp))
-                Icon(
-                    imageVector = MiuixIcons.Close,
-                    contentDescription = null,
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+
+            @Composable
+            fun MorphInputSlot(spec: TabletSearchOverlaySpec) {
+                val query = spec.searchFieldState.text.toString()
+                Row(
                     modifier = Modifier
-                        .size(18.dp)
-                        .clickable(role = Role.Button) { searchFieldState.clearText() },
-                )
+                        .weight(1f)
+                        .padding(
+                            start = if (dockOnRight) 16.dp else 0.dp,
+                            end = if (dockOnRight) 0.dp else 16.dp,
+                        )
+                        .graphicsLayer { alpha = inputAlpha },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (dockOnRight && query.isNotEmpty()) {
+                        Icon(
+                            imageVector = MiuixIcons.Close,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clickable(role = Role.Button) { spec.searchFieldState.clearText() },
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = TABLET_SEARCH_PLACEHOLDER,
+                                style = MiuixTheme.textStyles.body2.copy(fontSize = 14.sp),
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        BasicTextField(
+                            value = query,
+                            onValueChange = { spec.searchFieldState.setTextAndPlaceCursorAtEnd(it) },
+                            singleLine = true,
+                            textStyle = MiuixTheme.textStyles.body2.copy(
+                                fontSize = 14.sp,
+                                color = MiuixTheme.colorScheme.onSurface,
+                            ),
+                            cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(
+                                onSearch = {
+                                    spec.onDismiss()
+                                    spec.onApplySearch()
+                                },
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(focusRequester),
+                        )
+                    }
+                    if (!dockOnRight && query.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = MiuixIcons.Close,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clickable(role = Role.Button) { spec.searchFieldState.clearText() },
+                        )
+                    }
+                }
+            }
+
+            if (!dockOnRight) {
+                FixedSearchIconButton()
+                if ((expanded || morphProgress > 0.12f) && searchSpec != null) {
+                    MorphInputSlot(searchSpec)
+                }
+            } else {
+                if ((expanded || morphProgress > 0.12f) && searchSpec != null) {
+                    MorphInputSlot(searchSpec)
+                }
+                FixedSearchIconButton()
             }
         }
     }
@@ -448,7 +324,7 @@ private fun TabletSearchInputCapsule(
  * - 展开到位后严丝合缝覆盖整片筛选按钮区，并淡出底层筛选按钮彻底隔绝视觉打架。
  */
 @Composable
-private fun TabletFilterColumnWithMorphImageSearch(
+internal fun TabletFilterColumnWithMorphImageSearch(
     width: Dp,
     backdrop: Backdrop?,
     tabletFilter: @Composable () -> Unit,
@@ -458,6 +334,7 @@ private fun TabletFilterColumnWithMorphImageSearch(
     onPickImage: () -> Unit,
     onStartImageSearch: () -> Unit,
     onMeasuredHeightPx: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
     var totalHeightPx by remember { mutableIntStateOf(0) }
@@ -474,7 +351,7 @@ private fun TabletFilterColumnWithMorphImageSearch(
     )
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .width(width)
             .onSizeChanged {
                 totalHeightPx = it.height
@@ -745,23 +622,27 @@ private fun MorphingImageSearchContainer(
 
 /**
  * 无底板纯文字搜索历史列：
- * - 自下而上排列（reverseLayout = true，最新一条显示在最下方与筛选区底边齐平）；
- * - 高度通过 [maxHeight] 严格封顶（来自筛选列 onSizeChanged 测量值），绝不触发无限约束崩溃；
+ * - 自下而上排列（reverseLayout = true，最新一条显示在最下方）；
+ * - 通过回调 [onLatestItemHeightPx] 上报最下方最新一条历史记录的真实高度，
+ *   由父容器精确计算底部对齐偏移，使最新一条历史文字的垂直中心与左侧搜索胶囊垂直中心严格水平齐平；
+ * - 高度通过 [maxHeight] 严格封顶（来自筛选列 onSizeChanged 测量值），绝不触发 IntrinsicSize 崩溃；
  * - 纯文字左对齐 + 安全留白 + 右侧 × 删除按钮，超长单行自动省略号。
  */
 @Composable
-private fun TabletSearchHistoryColumn(
+internal fun TabletSearchHistoryColumn(
     width: Dp,
     maxHeight: Dp,
     suggestions: List<Suggestion>,
     onDeleteSuggestion: (String) -> Unit,
+    onLatestItemHeightPx: (Int) -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     if (suggestions.isEmpty()) {
-        Spacer(modifier = Modifier.width(width))
+        Spacer(modifier = modifier.width(width))
         return
     }
     LazyColumn(
-        modifier = Modifier
+        modifier = modifier
             .width(width)
             .heightIn(max = maxHeight),
         reverseLayout = true,
@@ -770,10 +651,18 @@ private fun TabletSearchHistoryColumn(
         itemsIndexed(
             items = suggestions,
             key = { index, it -> "${index}_${it.keyword}_${it.canDelete}" },
-        ) { _, suggestion ->
+        ) { index, suggestion ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .defaultMinSize(minHeight = TabletHistoryRowMinHeight)
+                    .then(
+                        if (index == 0) {
+                            Modifier.onSizeChanged { onLatestItemHeightPx(it.height) }
+                        } else {
+                            Modifier
+                        },
+                    )
                     .clip(SquircleShape(10.dp))
                     .clickable(role = Role.Button) { suggestion.onClick() }
                     .padding(horizontal = 8.dp, vertical = 7.dp),

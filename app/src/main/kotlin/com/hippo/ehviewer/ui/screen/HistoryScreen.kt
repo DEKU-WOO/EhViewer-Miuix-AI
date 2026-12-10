@@ -10,13 +10,18 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +51,8 @@ import com.ehviewer.core.i18n.R
 import com.ehviewer.core.ui.component.DropdownEntry
 import com.ehviewer.core.ui.component.DropdownItem
 import com.ehviewer.core.ui.component.FastScrollLazyColumn
+import com.ehviewer.core.ui.component.FastScrollLazyVerticalGrid
+import com.ehviewer.core.ui.component.FastScrollLazyVerticalStaggeredGrid
 import com.ehviewer.core.ui.component.SelectionAction
 import com.ehviewer.core.ui.component.SelectionActionBar
 import com.ehviewer.core.ui.component.SelectionTopBar
@@ -58,6 +65,7 @@ import com.ehviewer.core.ui.util.Await
 import com.ehviewer.core.ui.util.LocalIsPageVisible
 import com.ehviewer.core.ui.util.LocalWindowLayout
 import com.ehviewer.core.ui.util.TransitionsVisibilityScope
+import com.ehviewer.core.ui.util.WindowLayout
 import com.ehviewer.core.ui.util.readableWidth
 import com.ehviewer.core.ui.util.takeAndClear
 import com.ehviewer.core.ui.util.thenIf
@@ -71,6 +79,8 @@ import com.hippo.ehviewer.ui.DrawerHandle
 import com.hippo.ehviewer.ui.MainActivity
 import com.hippo.ehviewer.ui.Screen
 import com.hippo.ehviewer.ui.SelectionModeController
+import com.hippo.ehviewer.ui.collectConfiguredThumbColumns
+import com.hippo.ehviewer.ui.main.GalleryInfoGridItem
 import com.hippo.ehviewer.ui.main.GalleryInfoListItem
 import com.hippo.ehviewer.ui.main.HistoryTabSession
 import com.hippo.ehviewer.ui.main.MainTabsViewModel
@@ -257,9 +267,11 @@ fun HistoryTabContent(
                 }
             }
             val marginH = dimensionResource(id = com.hippo.ehviewer.R.dimen.gallery_list_margin_h)
+            val marginV = dimensionResource(id = com.hippo.ehviewer.R.dimen.gallery_list_margin_v)
             val cardHeight by collectListThumbSizeAsState()
             val showPages by Settings.showGalleryPages.collectAsState()
             val showProgress by Settings.showReadingProgress.collectAsState()
+            val listMode by Settings.listMode.collectAsState()
             PullToRefresh(
                 isRefreshing = isRefreshing,
                 onRefresh = {
@@ -275,51 +287,158 @@ fun HistoryTabContent(
                 pullToRefreshState = rememberPullToRefreshState(),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                FastScrollLazyColumn(
-                    modifier = Modifier.nestedScroll(searchBarConnection).fillMaxSize(),
-                    state = session.listState,
-                    contentPadding = paddingValues,
-                    verticalArrangement = Arrangement.spacedBy(dimensionResource(com.hippo.ehviewer.R.dimen.gallery_list_interval)),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    items(
-                        count = historyData.itemCount,
-                        key = historyData.itemKey(key = { item -> item.gid }),
-                        contentType = historyData.itemContentType(),
-                    ) { index ->
-                        val info = historyData[index]
-                        if (info != null) {
-                            val checked = info.gid in checkedInfoMap
-                            SelectableGalleryItem(
-                                checked = checked,
-                                modifier = Modifier
-                                    .readableWidth()
-                                    .fillMaxWidth()
-                                    .padding(horizontal = marginH)
-                                    .thenIf(animateItems) { animateItem() },
-                            ) { interactionSource ->
-                                GalleryInfoListItem(
-                                    onClick = {
-                                        if (selectMode) {
-                                            if (checked) {
-                                                checkedInfoMap.remove(info.gid)
+                if (!isTablet) {
+                    FastScrollLazyColumn(
+                        modifier = Modifier.nestedScroll(searchBarConnection).fillMaxSize(),
+                        state = session.listState,
+                        contentPadding = paddingValues,
+                        verticalArrangement = Arrangement.spacedBy(dimensionResource(com.hippo.ehviewer.R.dimen.gallery_list_interval)),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        items(
+                            count = historyData.itemCount,
+                            key = historyData.itemKey(key = { item -> item.gid }),
+                            contentType = historyData.itemContentType(),
+                        ) { index ->
+                            val info = historyData[index]
+                            if (info != null) {
+                                val checked = info.gid in checkedInfoMap
+                                SelectableGalleryItem(
+                                    checked = checked,
+                                    modifier = Modifier
+                                        .readableWidth()
+                                        .fillMaxWidth()
+                                        .padding(horizontal = marginH)
+                                        .thenIf(animateItems) { animateItem() },
+                                ) { interactionSource ->
+                                    GalleryInfoListItem(
+                                        onClick = {
+                                            if (selectMode) {
+                                                if (checked) {
+                                                    checkedInfoMap.remove(info.gid)
+                                                } else {
+                                                    checkedInfoMap[info.gid] = info
+                                                }
                                             } else {
-                                                checkedInfoMap[info.gid] = info
+                                                navigate(info.asDst())
                                             }
-                                        } else {
-                                            navigate(info.asDst())
+                                        },
+                                        onLongClick = { checkedInfoMap[info.gid] = info },
+                                        info = info,
+                                        showPages = showPages,
+                                        showProgress = showProgress,
+                                        modifier = Modifier.height(cardHeight),
+                                        interactionSource = interactionSource,
+                                    )
+                                }
+                            } else {
+                                Spacer(modifier = Modifier.height(cardHeight).fillMaxWidth())
+                            }
+                        }
+                    }
+                } else {
+                    // 平板大屏横竖屏统一：复用与 GalleryList / FavoritesScreen 完全一致的动态多列计算与列表/网格显示模式联动
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val availableWidthDp = (maxWidth - marginH * 2).value.roundToInt().coerceAtLeast(1)
+                        if (listMode == 0) {
+                            val configuredColumnWidth by collectDetailSizeAsState()
+                            val listSpacing = dimensionResource(com.hippo.ehviewer.R.dimen.gallery_list_interval)
+                            val columnWidth = WindowLayout.detailMinColumnWidth(
+                                availableWidthDp = availableWidthDp,
+                                configuredMinWidthDp = configuredColumnWidth.value.toInt(),
+                                spacingDp = listSpacing.value.roundToInt(),
+                            ).dp
+                            FastScrollLazyVerticalGrid(
+                                columns = GridCells.Adaptive(columnWidth),
+                                modifier = Modifier.nestedScroll(searchBarConnection).fillMaxSize(),
+                                state = session.detailGridState,
+                                contentPadding = paddingValues + PaddingValues(marginH, marginV),
+                                verticalArrangement = Arrangement.spacedBy(listSpacing),
+                                horizontalArrangement = Arrangement.spacedBy(listSpacing),
+                            ) {
+                                items(
+                                    count = historyData.itemCount,
+                                    key = historyData.itemKey(key = { item -> item.gid }),
+                                    contentType = historyData.itemContentType(),
+                                ) { index ->
+                                    val info = historyData[index]
+                                    if (info != null) {
+                                        val checked = info.gid in checkedInfoMap
+                                        SelectableGalleryItem(
+                                            checked = checked,
+                                            modifier = Modifier.thenIf(animateItems) { animateItem() },
+                                        ) { interactionSource ->
+                                            GalleryInfoListItem(
+                                                onClick = {
+                                                    if (selectMode) {
+                                                        if (checked) {
+                                                            checkedInfoMap.remove(info.gid)
+                                                        } else {
+                                                            checkedInfoMap[info.gid] = info
+                                                        }
+                                                    } else {
+                                                        navigate(info.asDst())
+                                                    }
+                                                },
+                                                onLongClick = { checkedInfoMap[info.gid] = info },
+                                                info = info,
+                                                showPages = showPages,
+                                                showProgress = showProgress,
+                                                modifier = Modifier.height(cardHeight),
+                                                interactionSource = interactionSource,
+                                            )
                                         }
-                                    },
-                                    onLongClick = { checkedInfoMap[info.gid] = info },
-                                    info = info,
-                                    showPages = showPages,
-                                    showProgress = showProgress,
-                                    modifier = Modifier.height(cardHeight),
-                                    interactionSource = interactionSource,
-                                )
+                                    } else {
+                                        Spacer(modifier = Modifier.height(cardHeight).fillMaxWidth())
+                                    }
+                                }
                             }
                         } else {
-                            Spacer(modifier = Modifier.height(cardHeight).fillMaxWidth())
+                            val gridInterval = dimensionResource(com.hippo.ehviewer.R.dimen.gallery_grid_interval)
+                            val configuredThumbColumns = collectConfiguredThumbColumns()
+                            val thumbColumns = WindowLayout.thumbGridColumns(availableWidthDp, configuredThumbColumns)
+                            FastScrollLazyVerticalStaggeredGrid(
+                                columns = StaggeredGridCells.Fixed(thumbColumns),
+                                modifier = Modifier.nestedScroll(searchBarConnection).fillMaxSize(),
+                                state = session.staggeredGridState,
+                                contentPadding = paddingValues + PaddingValues(marginH, marginV),
+                                verticalItemSpacing = gridInterval,
+                                horizontalArrangement = Arrangement.spacedBy(gridInterval),
+                            ) {
+                                items(
+                                    count = historyData.itemCount,
+                                    key = historyData.itemKey(key = { item -> item.gid }),
+                                    contentType = historyData.itemContentType(),
+                                ) { index ->
+                                    val info = historyData[index]
+                                    if (info != null) {
+                                        val checked = info.gid in checkedInfoMap
+                                        SelectableGalleryItem(
+                                            checked = checked,
+                                            modifier = Modifier.thenIf(animateItems) { animateItem() },
+                                        ) { interactionSource ->
+                                            GalleryInfoGridItem(
+                                                onClick = {
+                                                    if (selectMode) {
+                                                        if (checked) {
+                                                            checkedInfoMap.remove(info.gid)
+                                                        } else {
+                                                            checkedInfoMap[info.gid] = info
+                                                        }
+                                                    } else {
+                                                        navigate(info.asDst())
+                                                    }
+                                                },
+                                                onLongClick = { checkedInfoMap[info.gid] = info },
+                                                info = info,
+                                                showPages = showPages,
+                                                showProgress = showProgress,
+                                                interactionSource = interactionSource,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

@@ -51,20 +51,11 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun AnimatedVisibilityScope.LicenseScreen(navigator: DestinationsNavigator) = Screen(navigator) {
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
-    Scaffold(
-        topBar = {
-            BlurredBar(
-                backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-            ) {
-                TopAppBar(
-                    title = stringResource(id = R.string.license),
-                    navigationIcon = { NavigationIcon() },
-                    scrollBehavior = scrollBehavior,
-                    color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
-                )
-            }
-        },
+    SettingsPageScaffold(
+        title = stringResource(id = R.string.license),
+        scrollBehavior = scrollBehavior,
+        backdrop = backdrop,
+        onBack = { navigator.popBackStack() },
     ) { paddingValues ->
         Box(
             modifier = Modifier

@@ -55,6 +55,7 @@ import com.ehviewer.core.ui.util.LocalBottomBarContentPadding
 import com.ehviewer.core.ui.util.LocalWindowLayout
 import com.ehviewer.core.ui.util.readableWidth
 import com.hippo.ehviewer.ui.openBrowser
+import com.hippo.ehviewer.ui.tablet.isTabletLayout
 import com.hippo.ehviewer.util.ProgressDialog
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.ramcosta.composedestinations.spec.DirectionDestinationSpec
@@ -563,23 +564,36 @@ internal fun SettingsScrollColumn(
     scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .overScrollVertical()
-            .nestedScroll(scrollBehavior.nestedScrollConnection)
-            .verticalScroll(scrollState)
-            .padding(contentPadding),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    val isTablet = LocalWindowLayout.current.isTabletLayout
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val tabletSidePadding = if (isTablet) computeTabletSettingsSidePadding(maxWidth) else 0.dp
         Column(
-            modifier = Modifier
-                .readableWidth()
-                .fillMaxWidth(),
-            content = content,
-        )
-        // 设置页及其二级子页始终展示底部悬浮导航栏，预留内容避让高度
-        Spacer(modifier = Modifier.height(LocalBottomBarContentPadding.current))
+            modifier = modifier
+                .fillMaxSize()
+                .overScrollVertical()
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .verticalScroll(scrollState)
+                .padding(contentPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (isTablet) {
+                Spacer(modifier = Modifier.height(TabletSettingsTopExtraGap))
+            }
+            Column(
+                modifier = if (isTablet) {
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = tabletSidePadding)
+                } else {
+                    Modifier
+                        .readableWidth()
+                        .fillMaxWidth()
+                },
+                content = content,
+            )
+            // 设置页及其二级子页始终展示底部悬浮导航栏，预留内容避让高度
+            Spacer(modifier = Modifier.height(LocalBottomBarContentPadding.current))
+        }
     }
 }
 
@@ -596,13 +610,16 @@ internal fun SettingsLazyColumn(
     modifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
-    val maxContentWidth = LocalWindowLayout.current.contentMaxWidth
+    val windowLayout = LocalWindowLayout.current
+    val isTablet = windowLayout.isTabletLayout
+    val maxContentWidth = windowLayout.contentMaxWidth
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val sidePadding = if (maxContentWidth != null) {
-            ((maxWidth - maxContentWidth) / 2f).coerceAtLeast(0.dp)
-        } else {
-            0.dp
+        val sidePadding = when {
+            isTablet -> computeTabletSettingsSidePadding(maxWidth)
+            maxContentWidth != null -> ((maxWidth - maxContentWidth) / 2f).coerceAtLeast(0.dp)
+            else -> 0.dp
         }
+        val extraTopPadding = if (isTablet) TabletSettingsTopExtraGap else 0.dp
         val layoutDirection = LocalLayoutDirection.current
         val bottomBarPadding = LocalBottomBarContentPadding.current
         LazyColumn(
@@ -612,7 +629,7 @@ internal fun SettingsLazyColumn(
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
             contentPadding = PaddingValues(
                 start = contentPadding.calculateStartPadding(layoutDirection) + sidePadding,
-                top = contentPadding.calculateTopPadding(),
+                top = contentPadding.calculateTopPadding() + extraTopPadding,
                 end = contentPadding.calculateEndPadding(layoutDirection) + sidePadding,
                 bottom = contentPadding.calculateBottomPadding() + bottomBarPadding,
             ),

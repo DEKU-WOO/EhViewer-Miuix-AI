@@ -47,6 +47,7 @@ import com.hippo.ehviewer.ui.SearchExpandController
 import com.hippo.ehviewer.ui.SelectionModeController
 import com.hippo.ehviewer.ui.main.MainTabsViewModel
 import com.hippo.ehviewer.ui.settings.SettingsTabContent
+import com.hippo.ehviewer.ui.tablet.TabletDockController
 import com.hippo.ehviewer.util.findActivity
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootGraph
@@ -310,6 +311,7 @@ fun AnimatedVisibilityScope.MainTabsScreen(navigator: DestinationsNavigator) {
             beyondViewportPageCount = 1,
             userScrollEnabled = !SelectionModeController.active &&
                 !SearchExpandController.expanded &&
+                !TabletDockController.isSearchExpanded &&
                 activeSlide == null,
             key = { page -> visibleTabs.getOrNull(page)?.name ?: "page_$page" },
         ) { page ->

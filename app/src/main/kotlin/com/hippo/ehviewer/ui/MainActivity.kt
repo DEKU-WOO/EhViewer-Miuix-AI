@@ -26,6 +26,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -56,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.currentCompositeKeyHashCode
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -551,6 +553,39 @@ class MainActivity : AppCompatActivity() {
                 ) { _ ->
                     @Composable
                     fun MainContent() {
+                        // 全局系统返回键防误触（手机 + 平板统一生效）：
+                        // - 在设置一级主页按返回：平滑切回可见导航栏第 1 位（若设置本身排第 1 位则走二次返回退出）；
+                        // - 在其他一级导航主页按返回：首次弹出全局统一提示胶囊，2 秒内再次按返回退出应用。
+                        var lastBackPressTime by remember { mutableLongStateOf(0L) }
+                        LaunchedEffect(tabsViewModel.currentNavItem) {
+                            lastBackPressTime = 0L
+                        }
+                        val primaryBackGuardEnabled = isOnMainTabs &&
+                            sideSheetState.isClosed &&
+                            !SelectionModeController.active &&
+                            !SearchExpandController.expanded &&
+                            !TabletDockController.isSearchExpanded &&
+                            !TabletDockController.moreMenuExpanded &&
+                            startupRelease == null
+                        BackHandler(enabled = primaryBackGuardEnabled) {
+                            val currentItem = tabsViewModel.currentNavItem
+                            val firstTab = visibleNavItems.firstOrNull()
+                            if (currentItem == MainNavItem.Settings && firstTab != null && firstTab != MainNavItem.Settings) {
+                                tabsViewModel.requestSwitchToItem(firstTab, visibleNavItems, animate = true)
+                            } else {
+                                val now = System.currentTimeMillis()
+                                if (now - lastBackPressTime <= 2000L) {
+                                    finish()
+                                } else {
+                                    lastBackPressTime = now
+                                    scope.launch {
+                                        snackbarState.currentSnackbarData?.dismiss()
+                                        snackbarState.showSnackbar("再按一次退出应用")
+                                    }
+                                }
+                            }
+                        }
+
                         Box(modifier = Modifier.fillMaxSize()) {
                             // 底层内容区注册为唯一模糊源：HorizontalPager 左右滑动或跨页平推时底栏实时折射新旧页面背景
                             Box(

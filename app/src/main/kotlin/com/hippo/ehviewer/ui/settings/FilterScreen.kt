@@ -184,34 +184,25 @@ fun AnimatedVisibilityScope.FilterScreen(navigator: DestinationsNavigator) = Scr
 
     val backdrop = rememberBlurBackdrop()
 
-    Scaffold(
-        topBar = {
-            BlurredBar(
-                backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-            ) {
-                TopAppBar(
-                    title = stringResource(id = R.string.filter),
-                    navigationIcon = { NavigationIcon() },
-                    actions = {
-                        IconButton(
-                            onClick = {
-                                launch {
-                                    awaitConfirmationOrCancel(
-                                        title = R.string.filter,
-                                        showCancelButton = false,
-                                    ) {
-                                        Text(text = stringResource(id = R.string.filter_tip))
-                                    }
-                                }
-                            },
+    SettingsPageScaffold(
+        title = stringResource(id = R.string.filter),
+        scrollBehavior = scrollBehavior,
+        backdrop = backdrop,
+        onBack = { navigator.popBackStack() },
+        actions = {
+            IconButton(
+                onClick = {
+                    launch {
+                        awaitConfirmationOrCancel(
+                            title = R.string.filter,
+                            showCancelButton = false,
                         ) {
-                            Icon(imageVector = MiuixIcons.Help, contentDescription = null)
+                            Text(text = stringResource(id = R.string.filter_tip))
                         }
-                    },
-                    scrollBehavior = scrollBehavior,
-                    color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
-                )
+                    }
+                },
+            ) {
+                Icon(imageVector = MiuixIcons.Help, contentDescription = null)
             }
         },
         floatingActionButton = {

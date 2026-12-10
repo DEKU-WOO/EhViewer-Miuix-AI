@@ -132,21 +132,11 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
 
     val backdrop = rememberBlurBackdrop()
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            BlurredBar(
-                backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-            ) {
-                TopAppBar(
-                    title = stringResource(id = R.string.settings_advanced),
-                    navigationIcon = { NavigationIcon() },
-                    scrollBehavior = scrollBehavior,
-                    color = if (backdrop != null) Color.Transparent else colorScheme.surface,
-                )
-            }
-        },
+    SettingsPageScaffold(
+        title = stringResource(id = R.string.settings_advanced),
+        scrollBehavior = scrollBehavior,
+        backdrop = backdrop,
+        onBack = { navigator.popBackStack() },
     ) { paddingValues ->
         Box(
             modifier = Modifier

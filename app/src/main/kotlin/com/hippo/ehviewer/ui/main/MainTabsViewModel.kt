@@ -341,6 +341,8 @@ class FavoritesTabSession(scope: CoroutineScope) {
 class HistoryTabSession(scope: CoroutineScope) {
     val keyword = mutableStateOf("")
     val listState = LazyListState()
+    val detailGridState = LazyGridState()
+    val staggeredGridState = LazyStaggeredGridState()
     val searchBarOffsetY = mutableIntStateOf(0)
     val searchFieldState = TextFieldState()
 

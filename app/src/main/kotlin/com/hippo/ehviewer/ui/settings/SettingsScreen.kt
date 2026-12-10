@@ -64,21 +64,12 @@ fun SettingsTabContent(
     val colorScheme = MiuixTheme.colorScheme
     val backdrop = rememberBlurBackdrop()
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize().background(colorScheme.surface),
-        topBar = {
-            BlurredBar(
-                backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-            ) {
-                // 与二级页面同款大标题顶栏，仅去掉左上角返回按钮（保留系统边缘返回手势）
-                TopAppBar(
-                    title = stringResource(id = R.string.settings),
-                    scrollBehavior = scrollBehavior,
-                    color = if (backdrop != null) Color.Transparent else colorScheme.surface,
-                )
-            }
-        },
+    SettingsPageScaffold(
+        title = stringResource(id = R.string.settings),
+        scrollBehavior = scrollBehavior,
+        backdrop = backdrop,
+        showBackButton = false,
+        modifier = Modifier.background(colorScheme.surface),
     ) { paddingValues ->
         SettingsScrollColumn(
             scrollBehavior = scrollBehavior,
