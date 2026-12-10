@@ -578,10 +578,7 @@ class MainActivity : AppCompatActivity() {
                                     finish()
                                 } else {
                                     lastBackPressTime = now
-                                    scope.launch {
-                                        snackbarState.currentSnackbarData?.dismiss()
-                                        snackbarState.showSnackbar("再按一次退出应用")
-                                    }
+                                    tipFlow.tryEmit("再按一次退出应用")
                                 }
                             }
                         }
