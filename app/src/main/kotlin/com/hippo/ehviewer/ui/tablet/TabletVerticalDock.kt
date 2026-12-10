@@ -217,105 +217,17 @@ fun TabletVerticalDock(
                 else -> minOf(280.dp, maxAvailableHistoryHeight)
             }
 
-            // ── 筛选选项区 + 「以图搜图」原地向上拉伸变形卡片（位于竖向导航坞内侧、搜索胶囊正上方） ──
-            if (activeSearchSpec != null && hasFilter) {
-                val filterEdgeOffset = TabletDockWidth + TabletDockSearchGap
-                AnimatedVisibility(
-                    visible = searchExpanded,
-                    enter = fadeIn(
-                        animationSpec = tween(
-                            durationMillis = TABLET_PANEL_OPEN_MS,
-                            delayMillis = 90,
-                            easing = FastOutSlowInEasing,
-                        ),
-                    ) + slideInVertically(
-                        animationSpec = tween(
-                            durationMillis = TABLET_PANEL_OPEN_MS,
-                            delayMillis = 90,
-                            easing = FastOutSlowInEasing,
-                        ),
-                        initialOffsetY = { it / 5 },
-                    ),
-                    exit = fadeOut(
-                        animationSpec = tween(durationMillis = TABLET_PANEL_CLOSE_MS),
-                    ) + slideOutVertically(
-                        animationSpec = tween(durationMillis = TABLET_PANEL_CLOSE_MS),
-                        targetOffsetY = { it / 6 },
-                    ),
-                    modifier = Modifier
-                        .align(dockAlignment)
-                        .padding(
-                            start = if (!dockOnRight) filterEdgeOffset else 0.dp,
-                            end = if (dockOnRight) filterEdgeOffset else 0.dp,
-                            bottom = TabletDockWidth + TabletSearchPanelsGap,
-                        ),
-                ) {
-                    TabletFilterColumnWithMorphImageSearch(
-                        width = filterColWidth,
-                        backdrop = backdrop,
-                        tabletFilter = activeSearchSpec.tabletFilter!!,
-                        imageSearchExpanded = activeSearchSpec.imageSearchExpanded,
-                        onImageSearchExpandedChange = activeSearchSpec.onImageSearchExpandedChange,
-                        selectedImageUri = activeSearchSpec.selectedImageUri,
-                        onPickImage = activeSearchSpec.onPickImage,
-                        onStartImageSearch = activeSearchSpec.onStartImageSearch,
-                        onMeasuredHeightPx = { filterAreaHeightPx = it },
-                    )
-                }
+            // ── 竖向三段式悬浮坞：拆分为「上方 54dp 窄列（导航胶囊 + 更多圆钮）」与「最下方 54dp 搜索胶囊」 ──
+            // 严禁把可横向拉长的搜索胶囊与上方导航坞塞入同一个 Column，避免展开态时 Column 被撑宽至 380dp
+            // 形成透明矩形边界盖住并吞噬筛选选项区与「以图搜图」按钮的触摸事件。
+            val dockVisualTransform = Modifier.graphicsLayer {
+                translationX = dragOffsetX.value
+                val dragScale = if (isDragging) 1.03f else 1f
+                scaleX = dragScale
+                scaleY = dragScale
             }
-
-            // ── 无底板纯文字搜索历史列（紧贴在筛选区与搜索胶囊外侧，最新一条垂直中心与搜索胶囊中线水平齐平） ──
-            if (activeSearchSpec != null) {
-                val historyEdgeOffset = expandedCapsuleWidth + TabletColumnGap
-                AnimatedVisibility(
-                    visible = searchExpanded,
-                    enter = fadeIn(
-                        animationSpec = tween(
-                            durationMillis = TABLET_PANEL_OPEN_MS,
-                            delayMillis = 150,
-                            easing = FastOutSlowInEasing,
-                        ),
-                    ) + slideInVertically(
-                        animationSpec = tween(
-                            durationMillis = TABLET_PANEL_OPEN_MS,
-                            delayMillis = 150,
-                            easing = FastOutSlowInEasing,
-                        ),
-                        initialOffsetY = { it / 4 },
-                    ),
-                    exit = fadeOut(
-                        animationSpec = tween(durationMillis = TABLET_PANEL_CLOSE_MS),
-                    ) + slideOutVertically(
-                        animationSpec = tween(durationMillis = TABLET_PANEL_CLOSE_MS),
-                        targetOffsetY = { it / 6 },
-                    ),
-                    modifier = Modifier
-                        .align(dockAlignment)
-                        .padding(
-                            start = if (!dockOnRight) historyEdgeOffset else 0.dp,
-                            end = if (dockOnRight) historyEdgeOffset else 0.dp,
-                            bottom = historyBottomOffsetDp,
-                        ),
-                ) {
-                    TabletSearchHistoryColumn(
-                        width = historyColWidth,
-                        maxHeight = historyMaxHeightDp,
-                        suggestions = activeSearchSpec.suggestions,
-                        onDeleteSuggestion = activeSearchSpec.onDeleteSuggestion,
-                        onLatestItemHeightPx = { latestHistoryItemHeightPx = it },
-                    )
-                }
-            }
-
-            // ── 竖向三段式悬浮坞（上方导航胶囊 + 中间更多圆钮 + 最下方原地拉长搜索胶囊） ──
-            val dockDragModifier = Modifier
-                .graphicsLayer {
-                    translationX = dragOffsetX.value
-                    val dragScale = if (isDragging) 1.03f else 1f
-                    scaleX = dragScale
-                    scaleY = dragScale
-                }
-                .pointerInput(Unit) {
+            val dockDragPointerModifier = if (!moreMenuExpanded && !searchExpanded) {
+                Modifier.pointerInput(Unit) {
                     var rawDragX = 0f
                     detectDragGesturesAfterLongPress(
                         onDragStart = {
@@ -400,12 +312,19 @@ fun TabletVerticalDock(
                         },
                     )
                 }
+            } else {
+                Modifier
+            }
 
+            // ── 第 1 & 2 段：上方纵向导航胶囊 + 中间更多圆钮（严格锁定宽度 54dp，与右侧筛选区零重叠） ──
             Column(
                 modifier = Modifier
                     .align(dockAlignment)
-                    .then(dockDragModifier),
-                horizontalAlignment = horizontalAlignment,
+                    .padding(bottom = TabletDockWidth + TabletDockSegmentGap)
+                    .width(TabletDockWidth)
+                    .then(dockVisualTransform)
+                    .then(dockDragPointerModifier),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(TabletDockSegmentGap),
             ) {
                 // ── 第 1 段：最上方纵向导航胶囊（水平宽度恒定，高度随启用导航项自适应） ──
@@ -500,22 +419,116 @@ fun TabletVerticalDock(
                         modifier = Modifier.size(20.dp),
                     )
                 }
+            }
 
-                // ── 第 3 段：最下方「原地一体化拉长变形」搜索按钮 / 输入框胶囊 ──
-                TabletMorphingSearchPill(
-                    expanded = searchExpanded,
-                    hasSearch = hasSearch,
-                    dockOnRight = dockOnRight,
-                    expandedWidth = expandedCapsuleWidth,
-                    searchSpec = activeSearchSpec,
-                    backdrop = backdrop,
-                    onToggleSearch = {
-                        if (hasSearch) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            TabletDockController.toggleSearch()
-                        }
-                    },
-                )
+            // ── 第 3 段：最下方「原地一体化拉长变形」搜索按钮 / 输入框胶囊（高度恒定 54dp，与上方筛选区零重叠） ──
+            TabletMorphingSearchPill(
+                expanded = searchExpanded,
+                hasSearch = hasSearch,
+                dockOnRight = dockOnRight,
+                expandedWidth = expandedCapsuleWidth,
+                searchSpec = activeSearchSpec,
+                backdrop = backdrop,
+                onToggleSearch = {
+                    if (hasSearch) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        TabletDockController.toggleSearch()
+                    }
+                },
+                modifier = Modifier
+                    .align(dockAlignment)
+                    .then(dockVisualTransform)
+                    .then(dockDragPointerModifier),
+            )
+
+            // ── 筛选选项区 + 「以图搜图」原地向上拉伸变形卡片（位于最前台、竖向导航坞内侧、搜索胶囊正上方） ──
+            if (activeSearchSpec != null && hasFilter) {
+                val filterEdgeOffset = TabletDockWidth + TabletDockSearchGap
+                AnimatedVisibility(
+                    visible = searchExpanded,
+                    enter = fadeIn(
+                        animationSpec = tween(
+                            durationMillis = TABLET_PANEL_OPEN_MS,
+                            delayMillis = 90,
+                            easing = FastOutSlowInEasing,
+                        ),
+                    ) + slideInVertically(
+                        animationSpec = tween(
+                            durationMillis = TABLET_PANEL_OPEN_MS,
+                            delayMillis = 90,
+                            easing = FastOutSlowInEasing,
+                        ),
+                        initialOffsetY = { it / 5 },
+                    ),
+                    exit = fadeOut(
+                        animationSpec = tween(durationMillis = TABLET_PANEL_CLOSE_MS),
+                    ) + slideOutVertically(
+                        animationSpec = tween(durationMillis = TABLET_PANEL_CLOSE_MS),
+                        targetOffsetY = { it / 6 },
+                    ),
+                    modifier = Modifier
+                        .align(dockAlignment)
+                        .padding(
+                            start = if (!dockOnRight) filterEdgeOffset else 0.dp,
+                            end = if (dockOnRight) filterEdgeOffset else 0.dp,
+                            bottom = TabletDockWidth + TabletSearchPanelsGap,
+                        ),
+                ) {
+                    TabletFilterColumnWithMorphImageSearch(
+                        width = filterColWidth,
+                        backdrop = backdrop,
+                        tabletFilter = activeSearchSpec.tabletFilter!!,
+                        imageSearchExpanded = activeSearchSpec.imageSearchExpanded,
+                        onImageSearchExpandedChange = activeSearchSpec.onImageSearchExpandedChange,
+                        selectedImageUri = activeSearchSpec.selectedImageUri,
+                        onPickImage = activeSearchSpec.onPickImage,
+                        onStartImageSearch = activeSearchSpec.onStartImageSearch,
+                        onMeasuredHeightPx = { filterAreaHeightPx = it },
+                    )
+                }
+            }
+
+            // ── 无底板纯文字搜索历史列（紧贴在筛选区与搜索胶囊外侧，最新一条垂直中心与搜索胶囊中线水平齐平） ──
+            if (activeSearchSpec != null) {
+                val historyEdgeOffset = expandedCapsuleWidth + TabletColumnGap
+                AnimatedVisibility(
+                    visible = searchExpanded,
+                    enter = fadeIn(
+                        animationSpec = tween(
+                            durationMillis = TABLET_PANEL_OPEN_MS,
+                            delayMillis = 150,
+                            easing = FastOutSlowInEasing,
+                        ),
+                    ) + slideInVertically(
+                        animationSpec = tween(
+                            durationMillis = TABLET_PANEL_OPEN_MS,
+                            delayMillis = 150,
+                            easing = FastOutSlowInEasing,
+                        ),
+                        initialOffsetY = { it / 4 },
+                    ),
+                    exit = fadeOut(
+                        animationSpec = tween(durationMillis = TABLET_PANEL_CLOSE_MS),
+                    ) + slideOutVertically(
+                        animationSpec = tween(durationMillis = TABLET_PANEL_CLOSE_MS),
+                        targetOffsetY = { it / 6 },
+                    ),
+                    modifier = Modifier
+                        .align(dockAlignment)
+                        .padding(
+                            start = if (!dockOnRight) historyEdgeOffset else 0.dp,
+                            end = if (dockOnRight) historyEdgeOffset else 0.dp,
+                            bottom = historyBottomOffsetDp,
+                        ),
+                ) {
+                    TabletSearchHistoryColumn(
+                        width = historyColWidth,
+                        maxHeight = historyMaxHeightDp,
+                        suggestions = activeSearchSpec.suggestions,
+                        onDeleteSuggestion = activeSearchSpec.onDeleteSuggestion,
+                        onLatestItemHeightPx = { latestHistoryItemHeightPx = it },
+                    )
+                }
             }
 
             // ── 更多按钮锚点磨砂玻璃菜单（停靠左侧向右展开，停靠右侧向左展开） ──
