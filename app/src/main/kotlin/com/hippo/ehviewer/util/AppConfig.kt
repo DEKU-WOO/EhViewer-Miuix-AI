@@ -23,6 +23,7 @@ import com.ehviewer.core.files.mkdirs
 import com.hippo.ehviewer.BuildConfig
 import com.hippo.ehviewer.client.parser.ParserUtils
 import java.io.File
+import kotlinx.datetime.TimeZone
 import okio.Path
 import okio.Path.Companion.toOkioPath
 import splitties.init.appCtx
@@ -47,7 +48,7 @@ object AppConfig {
 
     fun matchVariant(name: String) = name.contains(BuildConfig.FLAVOR) && name.contains(abi)
 
-    val commitTime = ParserUtils.formatDate(BuildConfig.COMMIT_TIME * 1000)
+    val commitTime = ParserUtils.formatDate(BuildConfig.COMMIT_TIME * 1000, TimeZone.of("Asia/Shanghai"))
 
     private val externalAppDir: File?
         get() {

@@ -19,6 +19,7 @@ import com.ehviewer.core.util.toEpochMillis
 import com.ehviewer.core.util.toIntOrDefault
 import com.ehviewer.core.util.toLocalDateTime
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format.char
 
 object ParserUtils {
@@ -35,7 +36,7 @@ object ParserUtils {
         minute()
     }
 
-    fun formatDate(time: Long): String = formatter.format(time.toLocalDateTime())
+    fun formatDate(time: Long, timeZone: TimeZone = TimeZone.UTC): String = formatter.format(time.toLocalDateTime(timeZone))
 
     fun parseDate(str: String): Long = formatter.parse(str).toEpochMillis()
 
