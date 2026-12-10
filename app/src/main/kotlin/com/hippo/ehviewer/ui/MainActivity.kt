@@ -132,6 +132,7 @@ import com.hippo.ehviewer.ui.main.MainTabsViewModel
 import com.hippo.ehviewer.ui.screen.asDst
 import com.hippo.ehviewer.ui.screen.asDstWith
 import com.hippo.ehviewer.ui.screen.navWithUrl
+import com.hippo.ehviewer.ui.settings.icon
 import com.hippo.ehviewer.ui.tablet.TabletDockController
 import com.hippo.ehviewer.ui.tablet.TabletDockNavItem
 import com.hippo.ehviewer.ui.tablet.TabletVerticalDock

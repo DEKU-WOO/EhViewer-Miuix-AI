@@ -487,9 +487,6 @@ fun DownloadsTabContent(
     val resetProgressMsg = stringResource(id = R.string.reset_reading_progress_message)
     val startAllReversedStr = stringResource(id = R.string.download_start_all_reversed)
     val moveLabelStr = stringResource(id = R.string.download_move_dialog_title)
-    val groupingCustomStr = stringResource(R.string.select_grouping_mode_custom)
-    val groupingArtistStr = stringResource(R.string.select_grouping_mode_artist)
-    val letMeSelectStr = stringResource(R.string.let_me_select)
     val toggleViewIcon = if (gridView) MiuixIcons.ListView else MiuixIcons.GridView
     val toggleViewLabel = stringResource(if (gridView) R.string.settings_eh_list_mode else R.string.settings_eh_list_mode_thumb)
 
