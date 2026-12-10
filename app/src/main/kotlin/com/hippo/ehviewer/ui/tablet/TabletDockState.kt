@@ -77,8 +77,8 @@ object TabletDockController {
     private val registeredSpecs = mutableStateMapOf<String, TabletPageDockSpec>()
     private var activeOwnerKey by mutableStateOf<String?>(null)
 
-    var moreMenuExpanded by mutableStateOf(false)
-        private set
+    private var _moreMenuExpanded by mutableStateOf(false)
+    val moreMenuExpanded: Boolean get() = _moreMenuExpanded
 
     val activeSpec: TabletPageDockSpec? by derivedStateOf {
         activeOwnerKey?.let { registeredSpecs[it] }
@@ -92,12 +92,12 @@ object TabletDockController {
         registeredSpecs[spec.ownerKey] = spec
         if (visible) {
             if (activeOwnerKey != spec.ownerKey) {
-                moreMenuExpanded = false
+                _moreMenuExpanded = false
             }
             activeOwnerKey = spec.ownerKey
         } else if (activeOwnerKey == spec.ownerKey) {
             activeOwnerKey = null
-            moreMenuExpanded = false
+            _moreMenuExpanded = false
         }
     }
 
@@ -105,7 +105,7 @@ object TabletDockController {
         registeredSpecs.remove(ownerKey)
         if (activeOwnerKey == ownerKey) {
             activeOwnerKey = null
-            moreMenuExpanded = false
+            _moreMenuExpanded = false
         }
     }
 
@@ -114,15 +114,15 @@ object TabletDockController {
             // 点开更多菜单前，若搜索已展开则立即收起搜索态（触发 SearchFilterStore.persist()）
             activeSpec?.takeIf { it.searchExpanded }?.onSetSearchExpanded?.invoke(false)
             if (activeSpec?.hasMoreMenu == true) {
-                moreMenuExpanded = true
+                _moreMenuExpanded = true
             }
         } else {
-            moreMenuExpanded = false
+            _moreMenuExpanded = false
         }
     }
 
     fun toggleMoreMenu() {
-        setMoreMenuExpanded(!moreMenuExpanded)
+        setMoreMenuExpanded(!_moreMenuExpanded)
     }
 
     fun toggleSearch() {
@@ -132,15 +132,15 @@ object TabletDockController {
             spec.onSetSearchExpanded(false)
         } else {
             // 点开搜索时，若更多菜单已开则立即收起
-            if (moreMenuExpanded) {
-                moreMenuExpanded = false
+            if (_moreMenuExpanded) {
+                _moreMenuExpanded = false
             }
             spec.onSetSearchExpanded(true)
         }
     }
 
     fun dismissAll() {
-        moreMenuExpanded = false
+        _moreMenuExpanded = false
         activeSpec?.takeIf { it.searchExpanded }?.onSetSearchExpanded?.invoke(false)
     }
 }
