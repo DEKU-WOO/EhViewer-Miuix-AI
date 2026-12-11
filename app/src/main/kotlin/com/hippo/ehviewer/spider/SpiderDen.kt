@@ -548,7 +548,7 @@ private val AllowedImageHostSuffixes = listOf(
 private fun isRejectedImageContentType(contentType: ContentType): Boolean = contentType.contentType.equals("text", ignoreCase = true) ||
     contentType.match(ContentType.Application.Json) ||
     contentType.match(ContentType.Application.Xml) ||
-    contentType.match(ContentType.Application.XHtml)
+    (contentType.contentType.equals("application", ignoreCase = true) && contentType.contentSubtype.equals("xhtml+xml", ignoreCase = true))
 
 private fun isAllowedImageHost(rawHost: String): Boolean {
     val host = rawHost.trim().lowercase().removePrefix("[").removeSuffix("]").trimEnd('.')
