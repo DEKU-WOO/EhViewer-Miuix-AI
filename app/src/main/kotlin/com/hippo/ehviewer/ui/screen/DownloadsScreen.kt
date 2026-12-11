@@ -43,6 +43,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -139,6 +140,7 @@ import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import moe.tarsin.navigate
 import com.ehviewer.core.ui.component.DropdownEntry
 import com.ehviewer.core.ui.component.DropdownItem
@@ -233,6 +235,17 @@ fun DownloadsTabContent(
     // 选中态同步给主界面（暂停左右滑动切页），退出页面时兜底复位
     LaunchedEffect(ownerKey, isPageVisible, selectMode) { SelectionModeController.update(ownerKey, isPageVisible && selectMode) }
     DisposableEffect(ownerKey) { onDispose { SelectionModeController.clearOwner(ownerKey) } }
+    // 搜索结果态返回先清空本次搜索关键词并恢复当前下载标签下的默认列表
+    BackHandler(
+        enabled = isPageVisible &&
+            !selectMode &&
+            !searchBarExpanded &&
+            !TabletDockController.moreMenuExpanded &&
+            filterState.keyword.isNotEmpty(),
+    ) {
+        session.searchFieldState.clearText()
+        filterState = filterState.copy(keyword = "")
+    }
     // 侧滑/返回键退出多选；系统返回优先由本页消费
     BackHandler(enabled = isPageVisible && selectMode) { checkedInfoMap.clear() }
 
@@ -261,10 +274,16 @@ fun DownloadsTabContent(
     )
     val hint = stringResource(R.string.search_bar_hint, title)
     val downloadListVersion by DownloadManager.downloadListVersion.collectAsState()
+    val translationMap by rememberInVM {
+        EhDB.allTranslationsFlow.map { entries ->
+            entries.associate { it.gid to it.translatedTitle }
+        }
+    }.collectAsState(emptyMap())
     val list = if (DownloadManager.isInitialized) {
-        remember(filterState, invalidateKey, downloadListVersion) {
+        val activeTranslations = if (filterState.keyword.isNotEmpty()) translationMap else emptyMap()
+        remember(filterState, invalidateKey, downloadListVersion, activeTranslations) {
             DownloadManager.downloadInfoList.filterTo(mutableStateListOf()) { info ->
-                filterState.take(info)
+                filterState.take(info, activeTranslations[info.gid])
             }.also {
                 launch {
                     // delay removed for instant tab rendering

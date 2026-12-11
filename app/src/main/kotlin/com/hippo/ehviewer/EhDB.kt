@@ -80,6 +80,8 @@ object EhDB {
 
     val translationCountFlow get() = db.galleryTranslationDao().flowTranslationCount()
 
+    val allTranslationsFlow get() = db.galleryTranslationDao().flowAllTranslations()
+
     suspend fun clearTranslations() = db.galleryTranslationDao().clearTranslations()
 
     suspend fun getGalleryInfo(gid: Long): GalleryEntity? = db.galleryDao().load(gid)
@@ -284,7 +286,7 @@ object EhDB {
     val historyLazyList
         get() = db.historyDao().joinListLazy()
 
-    fun searchHistory(keyword: String) = db.historyDao().joinListLazy("*$keyword*")
+    fun searchHistory(keyword: String) = db.historyDao().joinListLazyWithTranslation("*$keyword*", keyword)
 
     val localFavLazyList
         get() = db.localFavoritesDao().joinListLazy()
@@ -292,7 +294,7 @@ object EhDB {
     val localFavCount: Flow<Int>
         get() = db.localFavoritesDao().count()
 
-    fun searchLocalFav(keyword: String) = db.localFavoritesDao().joinListLazy("*$keyword*")
+    fun searchLocalFav(keyword: String) = db.localFavoritesDao().joinListLazyWithTranslation("*$keyword*", keyword)
 
     suspend fun putHistoryInfo(galleryInfo: GalleryInfo) {
         putGalleryInfo(galleryInfo.asEntity())

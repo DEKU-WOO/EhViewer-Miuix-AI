@@ -37,6 +37,23 @@ interface HistoryDao {
     )
     fun joinListLazy(title: String): PagingSource<Int, GalleryEntity>
 
+    @Query(
+        """SELECT GALLERIES.* FROM HISTORY JOIN GALLERIES USING(GID)
+        WHERE (
+            EXISTS (
+                SELECT 1 FROM GALLERIES_FTS
+                WHERE GALLERIES_FTS.docid = GALLERIES.rowid AND GALLERIES_FTS MATCH :ftsQuery
+            )
+            OR EXISTS (
+                SELECT 1 FROM gallery_translations
+                WHERE gallery_translations.gid = GALLERIES.GID
+                  AND instr(lower(gallery_translations.translated_title), lower(:rawKeyword)) > 0
+            )
+        )
+        ORDER BY TIME DESC""",
+    )
+    fun joinListLazyWithTranslation(ftsQuery: String, rawKeyword: String): PagingSource<Int, GalleryEntity>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertOrIgnore(historyInfoList: List<HistoryInfo>)
 

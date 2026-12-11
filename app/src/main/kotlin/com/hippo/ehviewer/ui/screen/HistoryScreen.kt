@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -162,6 +163,18 @@ fun HistoryTabContent(
     }
     DisposableEffect(ownerKey) {
         onDispose { SelectionModeController.clearOwner(ownerKey) }
+    }
+    // 搜索结果态返回先清空本次搜索关键词并恢复默认历史列表
+    BackHandler(
+        enabled = isPageVisible &&
+            !selectMode &&
+            !searchBarExpanded &&
+            !TabletDockController.moreMenuExpanded &&
+            keyword.isNotEmpty(),
+    ) {
+        session.searchFieldState.clearText()
+        keyword = ""
+        historyData.refresh()
     }
     BackHandler(enabled = isPageVisible && selectMode) { checkedInfoMap.clear() }
     DrawerHandle(isPageVisible && !selectMode && !searchBarExpanded)

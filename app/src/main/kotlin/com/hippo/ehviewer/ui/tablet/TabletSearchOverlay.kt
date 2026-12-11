@@ -100,7 +100,6 @@ internal val TabletHistoryColumnWidth = 212.dp
 internal val TabletImageSearchPillHeight = 36.dp
 internal val TabletSearchPanelsGap = 12.dp
 internal val TabletHistoryRowMinHeight = 38.dp
-internal const val TABLET_SEARCH_PLACEHOLDER = "EhViewer AI"
 
 /**
  * 平板搜索展开态全屏淡模糊遮罩：点击任意空白区域走统一收口关闭搜索。
@@ -145,7 +144,7 @@ internal fun TabletSearchScrim(
  * - 折叠态为 54.dp × 54.dp 正圆形清透玻璃搜索按钮；
  * - 点击后以原有外侧边缘为锚点直接向内侧平滑拉长为 [expandedWidth] × 54.dp 搜索胶囊
  *   （停靠左下角向右拉长，停靠右下角向左拉长）；
- * - 唯一一颗放大镜图标始终固定在原圆形按钮中心位置纹丝不动，拉长后平滑浮现 `EhViewer AI` 提示字样并唤起输入法；
+ * - 唯一一颗放大镜图标始终固定在原圆形按钮中心位置纹丝不动，拉长后平滑浮现各页面动态搜索提示字样并唤起输入法；
  * - 展开态再次点击放大镜区域走统一关闭收口，收起搜索并清除焦点与软键盘。
  */
 @Composable
@@ -261,7 +260,7 @@ internal fun TabletMorphingSearchPill(
                     ) {
                         if (query.isEmpty()) {
                             Text(
-                                text = TABLET_SEARCH_PLACEHOLDER,
+                                text = spec.placeholder,
                                 style = MiuixTheme.textStyles.body2.copy(fontSize = 14.sp),
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 maxLines = 1,

@@ -13,10 +13,17 @@ data class DownloadsFilterState(
     val keyword: String = "",
 )
 
-fun DownloadsFilterState.take(info: DownloadInfo) = mode.take(info, label) &&
+fun DownloadsFilterState.take(
+    info: DownloadInfo,
+    translatedTitle: String? = null,
+) = mode.take(info, label) &&
     (state == -1 || info.state == state) &&
-    with(info) {
-        title.containsIgnoreCase(keyword) ||
-            titleJpn.containsIgnoreCase(keyword) ||
-            simpleTags?.any { it.containsIgnoreCase(keyword) } == true
-    }
+    (
+        keyword.isEmpty() ||
+            with(info) {
+                title.containsIgnoreCase(keyword) ||
+                    titleJpn.containsIgnoreCase(keyword) ||
+                    translatedTitle.containsIgnoreCase(keyword) ||
+                    simpleTags?.any { it.containsIgnoreCase(keyword) } == true
+            }
+        )

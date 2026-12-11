@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -217,6 +218,17 @@ fun FavoritesTabContent(
     }
     DisposableEffect(ownerKey) {
         onDispose { SelectionModeController.clearOwner(ownerKey) }
+    }
+    // 搜索结果态返回先清空本次搜索关键词并恢复当前收藏夹默认列表
+    BackHandler(
+        enabled = isPageVisible &&
+            !selectMode &&
+            !searchBarExpanded &&
+            !TabletDockController.moreMenuExpanded &&
+            !urlBuilder.keyword.isNullOrBlank(),
+    ) {
+        session.searchFieldState.clearText()
+        refresh(FavListUrlBuilder(urlBuilder.favCat))
     }
     BackHandler(enabled = isPageVisible && selectMode) { checkedInfoMap.clear() }
     DrawerHandle(isPageVisible && !selectMode && !searchBarExpanded)

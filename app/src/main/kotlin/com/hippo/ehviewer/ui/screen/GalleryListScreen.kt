@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
@@ -291,9 +292,36 @@ private fun GalleryListBody(
     val isTopList = remember(urlBuilder) { urlBuilder.mode == MODE_TOPLIST }
     val ehHint = stringResource(R.string.gallery_list_search_bar_hint_e_hentai)
     val exHint = stringResource(R.string.gallery_list_search_bar_hint_exhentai)
-    val searchBarHint by rememberUpdatedState(if (EhUtils.isExHentai) exHint else ehHint)
+    val subscriptionHint = stringResource(R.string.search_bar_hint, stringResource(R.string.subscription))
+    val toplistHint = stringResource(R.string.search_bar_hint, stringResource(R.string.toplist))
+    val searchBarHint by rememberUpdatedState(
+        when (urlBuilder.mode) {
+            MODE_SUBSCRIPTION -> subscriptionHint
+            MODE_TOPLIST -> toplistHint
+            else -> if (EhUtils.isExHentai) exHint else ehHint
+        },
+    )
     val suitableTitle = getSuitableTitleForUrlBuilder(urlBuilder)
     val data = (session?.data ?: standaloneViewModel!!.data).collectAsLazyPagingItems()
+    // 一级主页（主页/订阅）处于搜索结果态时，按返回先清空本次搜索关键词并退回默认列表，
+    // 严禁重置 SearchFilterStore 中持久化保存的全局筛选条件
+    val isPrimarySearchResult = session != null &&
+        urlBuilder.mode != MODE_TOPLIST &&
+        urlBuilder.mode != MODE_WHATS_HOT &&
+        !urlBuilder.keyword.isNullOrBlank()
+    BackHandler(
+        enabled = isPageVisible &&
+            !selectMode &&
+            !searchBarExpanded &&
+            !TabletDockController.moreMenuExpanded &&
+            isPrimarySearchResult,
+    ) {
+        searchFieldState.clearText()
+        session?.markExplicitNetworkRefresh()
+        val defaultMode = if (urlBuilder.mode == MODE_SUBSCRIPTION) MODE_SUBSCRIPTION else MODE_NORMAL
+        urlBuilder = ListUrlBuilder(mode = defaultMode)
+        data.refresh()
+    }
     if (isPageVisible) {
         ReportDrawnWhen { data.loadState.refresh !is LoadState.Loading }
     }
