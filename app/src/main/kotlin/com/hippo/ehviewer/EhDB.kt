@@ -286,7 +286,7 @@ object EhDB {
     val historyLazyList
         get() = db.historyDao().joinListLazy()
 
-    fun searchHistory(keyword: String) = db.historyDao().joinListLazyWithTranslation("*$keyword*", keyword)
+    fun searchHistory(keyword: String) = db.historyDao().joinListLazyWithTranslation(buildFtsSearchQuery(keyword), keyword)
 
     val localFavLazyList
         get() = db.localFavoritesDao().joinListLazy()
@@ -294,7 +294,18 @@ object EhDB {
     val localFavCount: Flow<Int>
         get() = db.localFavoritesDao().count()
 
-    fun searchLocalFav(keyword: String) = db.localFavoritesDao().joinListLazyWithTranslation("*$keyword*", keyword)
+    fun searchLocalFav(keyword: String) = db.localFavoritesDao().joinListLazyWithTranslation(buildFtsSearchQuery(keyword), keyword)
+
+    private val ftsWhitespaceRegex = Regex("\\s+")
+
+    private fun buildFtsSearchQuery(keyword: String): String {
+        val terms = keyword.trim().split(ftsWhitespaceRegex).filter { it.isNotEmpty() }
+        if (terms.isEmpty()) return "\"\""
+        return terms.mapIndexed { index, term ->
+            val escaped = term.replace("\"", "\"\"")
+            if (index == terms.lastIndex) "\"$escaped*\"" else "\"$escaped\""
+        }.joinToString(" ")
+    }
 
     suspend fun putHistoryInfo(galleryInfo: GalleryInfo) {
         putGalleryInfo(galleryInfo.asEntity())

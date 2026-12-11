@@ -54,6 +54,9 @@ import com.hippo.ehviewer.util.sha1
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.request
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -244,6 +247,13 @@ class SpiderDen(val info: GalleryInfo) {
 
     private suspend fun saveFromHttpResponse(index: Int, response: HttpResponse): Boolean {
         val url = response.request.url.toString()
+        check(response.status.isSuccess()) { "Unexpected image HTTP status ${response.status.value} for $url" }
+        val contentType = response.contentType()
+        if (contentType != null && isRejectedImageContentType(contentType)) {
+            error("Unexpected image Content-Type $contentType for $url")
+        }
+        val host = response.request.url.host
+        check(isAllowedImageHost(host)) { "Disallowed image host $host for $url" }
         val extension = MimeTypeMap.getFileExtensionFromUrl(url).ifEmpty { "jpg" }
         return saveResponseMeta(index, extension) { outFile ->
             response.bodyAsChannel().copyTo(outFile)
@@ -527,6 +537,27 @@ private const val TEMP_SUFFIX = ".tmp"
 private const val CBZ_TAG = "CbzArchive"
 private val FileNameRegex = Regex("^\\d{8}\\.\\w{3,4}")
 private val FileHashRegex = Regex("/h/([0-9a-f]{40})")
+private val IPv4HostRegex = Regex("^(?:\\d{1,3}\\.){3}\\d{1,3}$")
+private val AllowedImageHostSuffixes = listOf(
+    "hath.network",
+    "ehgt.org",
+    "exhentai.org",
+    "e-hentai.org",
+)
+
+private fun isRejectedImageContentType(contentType: ContentType): Boolean = contentType.contentType.equals("text", ignoreCase = true) ||
+    contentType.match(ContentType.Application.Json) ||
+    contentType.match(ContentType.Application.Xml) ||
+    contentType.match(ContentType.Application.XHtml)
+
+private fun isAllowedImageHost(rawHost: String): Boolean {
+    val host = rawHost.trim().lowercase().removePrefix("[").removeSuffix("]").trimEnd('.')
+    if (host.isEmpty()) return false
+    if (IPv4HostRegex.matches(host) || ':' in host) return true
+    return AllowedImageHostSuffixes.any { suffix ->
+        host == suffix || host.endsWith(".$suffix")
+    }
+}
 
 fun perFilename(index: Int, extension: String = ""): String = "%08d.%s".format(index + 1, extension)
 

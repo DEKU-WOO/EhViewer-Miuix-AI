@@ -20,6 +20,7 @@ package okhttp3.android
 import android.net.DnsResolver
 import android.net.Network
 import android.os.Build
+import android.os.CancellationSignal
 import androidx.annotation.RequiresApi
 import java.net.InetAddress
 import java.net.UnknownHostException
@@ -48,6 +49,23 @@ class AndroidAsyncDns(
         hostname: String,
         callback: AsyncDns.Callback,
     ) {
+        queryInternal(hostname, callback, null)
+    }
+
+    override fun queryCancellable(
+        hostname: String,
+        callback: AsyncDns.Callback,
+    ): (() -> Unit) {
+        val signal = CancellationSignal()
+        queryInternal(hostname, callback, signal)
+        return { signal.cancel() }
+    }
+
+    private fun queryInternal(
+        hostname: String,
+        callback: AsyncDns.Callback,
+        signal: CancellationSignal?,
+    ) {
         try {
             resolver.query(
                 network,
@@ -55,7 +73,7 @@ class AndroidAsyncDns(
                 dnsClass.type,
                 DnsResolver.FLAG_EMPTY,
                 executor,
-                null,
+                signal,
                 object : DnsResolver.Callback<List<InetAddress>> {
                     override fun onAnswer(
                         addresses: List<InetAddress>,

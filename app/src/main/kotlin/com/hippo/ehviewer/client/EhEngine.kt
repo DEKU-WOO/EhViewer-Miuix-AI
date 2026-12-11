@@ -17,7 +17,6 @@ package com.hippo.ehviewer.client
 
 import arrow.core.Either
 import arrow.core.left
-import arrow.core.partially2
 import arrow.core.right
 import arrow.fx.coroutines.parMap
 import arrow.fx.coroutines.parZip
@@ -73,15 +72,20 @@ import io.ktor.client.statement.request
 import io.ktor.http.Url
 import io.ktor.util.moveToByteArray
 import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.InternalAPI
 import io.ktor.utils.io.pool.DirectByteBufferPool
 import io.ktor.utils.io.pool.useInstance
 import io.ktor.utils.io.readAvailable
+import io.ktor.utils.io.rethrowCloseCauseIfNeeded
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
+import kotlin.coroutines.coroutineContext
 import kotlin.math.ceil
 import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.cbor.Cbor
 import kotlinx.serialization.decodeFromByteArray
@@ -168,20 +172,24 @@ private fun rethrowExactly(response: HttpResponse, body: Either<String, ByteBuff
 }
 
 internal const val INITIAL_BUFFER_SIZE = 0x80000 // 512KB
-internal const val MAX_BUFFER_SIZE = 16 * 1024 * 1024 // 16MB
+internal const val MAX_BUFFER_SIZE = 2 * 1024 * 1024 // 2MB
 
 private val httpContentPool = DirectByteBufferPool(8, INITIAL_BUFFER_SIZE)
 
+@OptIn(InternalAPI::class)
 internal suspend fun ByteReadChannel.readToByteBuffer(
     initialBuffer: ByteBuffer,
     maxSize: Int = MAX_BUFFER_SIZE,
 ): ByteBuffer {
     var buffer = initialBuffer
-    while (!isClosedForRead) {
+    buffer.clear()
+    while (true) {
+        coroutineContext.ensureActive()
+        if (!awaitContent()) break
         if (!buffer.hasRemaining()) {
             val currentCap = buffer.capacity()
             if (currentCap >= maxSize) {
-                throw IllegalStateException("Response body exceeds maximum allowed buffer size of $maxSize bytes")
+                throw IOException("HTML response exceeds maximum allowed buffer size of $maxSize bytes")
             }
             val newCap = (currentCap * 2).coerceAtMost(maxSize)
             val newBuffer = ByteBuffer.allocateDirect(newCap)
@@ -190,8 +198,11 @@ internal suspend fun ByteReadChannel.readToByteBuffer(
             buffer = newBuffer
         }
         val read = readAvailable(buffer)
-        if (read == -1) break
+        if (read < 0) break
+        if (read == 0) throw IOException("HTML response read made no progress")
     }
+    rethrowCloseCauseIfNeeded()
+    coroutineContext.ensureActive()
     return buffer
 }
 
@@ -247,7 +258,15 @@ object EhEngine {
         val url = EhUrl.getArchiveUrl(gid, token)
         val funds = if (EhUtils.isExHentai) getFunds() else null
         return ehRequest(url, EhUrl.getGalleryDetailUrl(gid, token))
-            .fetchUsingAsByteBuffer(ArchiveParser::parse.partially2(funds))
+            .fetchUsingAsByteBuffer {
+                try {
+                    ArchiveParser.parse(this, funds)
+                } catch (e: ParseException) {
+                    if (funds != null) throw e
+                    rewind()
+                    ArchiveParser.parse(this, getFunds())
+                }
+            }
     }
 
     suspend fun getImageLimits() = parZip(

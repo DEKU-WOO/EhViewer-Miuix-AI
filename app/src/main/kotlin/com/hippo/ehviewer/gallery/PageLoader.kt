@@ -15,6 +15,7 @@ import com.hippo.ehviewer.util.FileUtils
 import com.hippo.ehviewer.util.OSUtils
 import com.hippo.ehviewer.util.detectAds
 import com.hippo.ehviewer.util.displayString
+import java.util.WeakHashMap
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.math.abs
@@ -34,6 +35,12 @@ import okio.Path
 private val progressScope = CoroutineScope(Dispatchers.IO)
 private const val MAX_CACHE_SIZE = 320 * 1024 * 1024
 private const val MIN_CACHE_SIZE = 256 * 1024 * 1024
+private val activeLoaders = WeakHashMap<PageLoader, Unit>()
+
+internal fun trimReaderMemory() {
+    val loaders = synchronized(activeLoaders) { activeLoaders.keys.toList() }
+    loaders.forEach { it.trimIdleImages() }
+}
 
 abstract class PageLoader(val scope: CoroutineScope, val info: GalleryInfo?, startPage: Int, val size: Int, val hasAds: Boolean = false) : AutoCloseable {
     var startPage = startPage.coerceIn(0, size - 1)
@@ -105,6 +112,19 @@ abstract class PageLoader(val scope: CoroutineScope, val info: GalleryInfo?, sta
 
     private val prevIndex = AtomicInt(-1)
 
+    init {
+        synchronized(activeLoaders) { activeLoaders[this] = Unit }
+    }
+
+    internal fun trimIdleImages() = withWriteLock {
+        val current = prevIndex.load()
+        val candidates = mutableListOf<Int>()
+        cache.forEach { index, image ->
+            if (index != current && image.refcnt.load() == 1) candidates += index
+        }
+        candidates.forEach { cache.remove(it) }
+    }
+
     fun retryPage(index: Int, orgImg: Boolean = false) {
         notifyPageWait(index)
         withWriteLock { cache.remove(index) }
@@ -138,6 +158,7 @@ abstract class PageLoader(val scope: CoroutineScope, val info: GalleryInfo?, sta
     }
 
     override fun close() {
+        synchronized(activeLoaders) { activeLoaders.remove(this) }
         synchronized(jobs) {
             jobs.forEach { _, job -> job.cancel() }
             jobs.clear()

@@ -36,8 +36,11 @@ fun <T : HttpClientEngineConfig> HttpClientConfig<T>.configureCommon(redirect: B
     }
     install(HttpTimeout) {
         reset()
+        connectTimeoutMillis = 10_000
+        socketTimeoutMillis = 30_000
         requestTimeoutMillis = 10_000
     }
+    installSafeReadRetry()
     install(UserAgent)
     defaultRequest {
         headers.appendIfNameAbsent(HttpHeaders.Accept, CHROME_ACCEPT)
@@ -48,6 +51,7 @@ fun <T : HttpClientEngineConfig> HttpClientConfig<T>.configureCommon(redirect: B
 
 private val UserAgent = createClientPlugin("UserAgent") {
     onRequest { request, _ ->
+        if (request.headers[HttpHeaders.UserAgent] != null) return@onRequest
         val userAgent = if (Settings.desktopSite.value) {
             CHROME_USER_AGENT
         } else {

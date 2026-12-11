@@ -20,6 +20,7 @@ package okhttp3
 import java.net.InetAddress
 import java.net.UnknownHostException
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import okio.IOException
 
 /**
@@ -40,6 +41,17 @@ interface AsyncDns {
         hostname: String,
         callback: Callback,
     )
+
+    /**
+     * Query DNS records for `hostname` with an optional cancellation hook invoked when the caller stops waiting.
+     */
+    fun queryCancellable(
+        hostname: String,
+        callback: Callback,
+    ): (() -> Unit)? {
+        query(hostname, callback)
+        return null
+    }
 
     /**
      * Callback to receive results from the DNS Queries.
@@ -86,9 +98,10 @@ interface AsyncDns {
             val allAddresses = mutableListOf<InetAddress>()
             val allExceptions = mutableListOf<IOException>()
             val latch = CountDownLatch(asyncDns.size)
+            val cancellations = mutableListOf<() -> Unit>()
 
             asyncDns.forEach {
-                it.query(
+                val cancel = it.queryCancellable(
                     hostname,
                     object : Callback {
                         override fun onResponse(
@@ -112,22 +125,36 @@ interface AsyncDns {
                         }
                     },
                 )
-            }
-
-            latch.await()
-
-            // No mutations should be possible after this point
-            if (allAddresses.isEmpty()) {
-                val first = allExceptions.firstOrNull() ?: UnknownHostException("No results for $hostname")
-
-                allExceptions.drop(1).forEach {
-                    first.addSuppressed(it)
+                if (cancel != null) {
+                    cancellations.add(cancel)
                 }
-
-                throw first
             }
 
-            allAddresses
+            val completed = try {
+                latch.await(5, TimeUnit.SECONDS)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                false
+            } finally {
+                cancellations.forEach { cancel ->
+                    runCatching { cancel() }
+                }
+            }
+
+            val addressesSnapshot = synchronized(allAddresses) { allAddresses.toList() }
+            if (addressesSnapshot.isNotEmpty()) {
+                return@Dns addressesSnapshot
+            }
+
+            val exceptionsSnapshot = synchronized(allExceptions) { allExceptions.toList() }
+            val first = exceptionsSnapshot.firstOrNull()
+                ?: UnknownHostException(if (completed) "No results for $hostname" else "DNS lookup timed out for $hostname")
+
+            exceptionsSnapshot.drop(1).forEach {
+                first.addSuppressed(it)
+            }
+
+            throw first
         }
     }
 }

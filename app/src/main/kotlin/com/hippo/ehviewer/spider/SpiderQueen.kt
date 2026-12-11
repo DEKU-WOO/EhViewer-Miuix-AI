@@ -33,6 +33,7 @@ import com.hippo.ehviewer.client.EhUrl.referer
 import com.hippo.ehviewer.client.EhUtils
 import com.hippo.ehviewer.client.exception.FatalException
 import com.hippo.ehviewer.client.exception.QuotaExceededException
+import com.hippo.ehviewer.ui.screen.detailCache
 import com.hippo.ehviewer.util.detectAds
 import com.hippo.ehviewer.util.displayString
 import com.hippo.ehviewer.util.hasAds
@@ -226,7 +227,9 @@ class SpiderQueen private constructor(val galleryInfo: GalleryInfo) : CoroutineS
     private suspend fun doPrepare() {
         spiderDen.initDownloadDirIfExist()
         try {
-            spiderInfo = readSpiderInfoFromLocal() ?: readSpiderInfoFromInternet()
+            spiderInfo = readSpiderInfoFromLocal()
+                ?: readSpiderInfoFromDetailCache()
+                ?: readSpiderInfoFromInternet()
         } catch (t: Throwable) {
             logcat(t)
             if (galleryInfo.pages > 0) {
@@ -326,6 +329,14 @@ class SpiderQueen private constructor(val galleryInfo: GalleryInfo) : CoroutineS
         }
     }
         ?: readFromCache(galleryInfo.gid)?.takeIf { it.gid == galleryInfo.gid && it.token == galleryInfo.token }
+
+    private fun readSpiderInfoFromDetailCache(): SpiderInfo? {
+        val detail = detailCache[galleryInfo.gid] ?: return null
+        if (detail.token != galleryInfo.token || detail.pages <= 0 || detail.previewList.isEmpty()) return null
+        return SpiderInfo(galleryInfo.gid, galleryInfo.token, detail.pages).also {
+            readPreviews(detail.previewList, 0, it)
+        }
+    }
 
     private fun readPreviews(previews: List<GalleryPreview>, index: Int, spiderInfo: SpiderInfo) {
         if (index == 0) {
@@ -494,6 +505,7 @@ class SpiderQueen private constructor(val galleryInfo: GalleryInfo) : CoroutineS
 
     private val mWorkerScope = object {
         private val jobs = hashMapOf<Int, Job>()
+        private val pageLocks = hashMapOf<Int, Mutex>()
         private val totalSemaphore = Semaphore(Settings.multiThreadDownload.value)
         private val preloadSemaphore = Semaphore(calculatePreloadSlots(Settings.multiThreadDownload.value))
         private val pTokenLock = Mutex()
@@ -532,17 +544,21 @@ class SpiderQueen private constructor(val galleryInfo: GalleryInfo) : CoroutineS
             val skipHath = force && !orgImg && currentJob?.isActive == true
             if (force) currentJob?.cancel(CancellationException(FORCE_RETRY))
             if (currentJob?.isActive != true) {
+                val pageLock = pageLocks.getOrPut(index) { Mutex() }
                 jobs[index] = launch {
                     runCatching {
-                        if (isPreload) {
-                            preloadSemaphore.withPermit {
+                        // Serialize per-page retries so a cancelled worker finishes cleanup before a new one writes.
+                        pageLock.withLock {
+                            if (isPreload) {
+                                preloadSemaphore.withPermit {
+                                    totalSemaphore.withPermit {
+                                        doInJob(index, force, orgImg, skipHath)
+                                    }
+                                }
+                            } else {
                                 totalSemaphore.withPermit {
                                     doInJob(index, force, orgImg, skipHath)
                                 }
-                            }
-                        } else {
-                            totalSemaphore.withPermit {
-                                doInJob(index, force, orgImg, skipHath)
                             }
                         }
                     }.onFailure {
@@ -609,73 +625,93 @@ class SpiderQueen private constructor(val galleryInfo: GalleryInfo) : CoroutineS
             updatePageState(index, STATE_DOWNLOADING)
 
             var skipHathKey: String? = null
+            var imageUrl: String? = null
             var originImageUrl: String? = null
             var error: String? = null
             var failure: Throwable? = null
             var forceHtml = false
+            var useSkipHath = false
+            var sameUrlRetries = 0
+            var sourceReloaded = false
+            var retrySameUrl = false
             val original = Settings.downloadOriginImage.value || orgImg
             runSuspendCatching {
-                repeat(3) { retries ->
-                    var imageUrl: String? = null
-                    var localShowKey: String?
+                var attempts = 0
+                while (attempts < 5) {
+                    attempts++
+                    if (!retrySameUrl) {
+                        var localShowKey: String?
 
-                    showKeyLock.withLock {
-                        localShowKey = showKey
-                        if (localShowKey == null || forceHtml) {
-                            // Skipping H@H costs 50 points, only use it as last resort
-                            val pageUrl = EhUrl.getPageUrl(galleryInfo.gid, index, pToken, skipHathKey)
-                            EhEngine.getGalleryPage(pageUrl, galleryInfo.gid, galleryInfo.token)
-                                .let { result ->
-                                    check509(result.imageUrl)
-                                    imageUrl = result.imageUrl
-                                    skipHathKey = result.skipHathKey
-                                    originImageUrl = result.originImageUrl
-                                    localShowKey = result.showKey
-                                    showKey = result.showKey
-                                }
+                        showKeyLock.withLock {
+                            localShowKey = showKey
+                            if (localShowKey == null || forceHtml) {
+                                // Only attach nl when explicitly reloading source; never when merely refreshing showKey.
+                                val nl = if (useSkipHath) skipHathKey else null
+                                val pageUrl = EhUrl.getPageUrl(galleryInfo.gid, index, pToken, nl)
+                                EhEngine.getGalleryPage(pageUrl, galleryInfo.gid, galleryInfo.token)
+                                    .let { result ->
+                                        check509(result.imageUrl)
+                                        imageUrl = result.imageUrl
+                                        skipHathKey = result.skipHathKey
+                                        originImageUrl = result.originImageUrl
+                                        localShowKey = result.showKey
+                                        showKey = result.showKey
+                                    }
+                                forceHtml = false
+                                useSkipHath = false
+                            }
                         }
-                    }
 
-                    if (imageUrl == null) {
-                        runSuspendCatching {
-                            EhEngine.getGalleryPageApi(
-                                galleryInfo.gid,
-                                index,
-                                pToken,
-                                localShowKey,
-                                previousPToken,
-                            )
-                        }.getOrElse {
-                            if (it is FatalException) throw it
+                        if (imageUrl == null) {
+                            val apiResult = runSuspendCatching {
+                                EhEngine.getGalleryPageApi(
+                                    galleryInfo.gid,
+                                    index,
+                                    pToken,
+                                    localShowKey,
+                                    previousPToken,
+                                )
+                            }
+                            val apiEx = apiResult.exceptionOrNull()
+                            if (apiEx != null) {
+                                if (apiEx is FatalException) throw apiEx
+                                forceHtml = true
+                                useSkipHath = false
+                                continue
+                            }
+                            apiResult.getOrThrow().let {
+                                check509(it.imageUrl)
+                                imageUrl = it.imageUrl
+                                skipHathKey = it.skipHathKey
+                                originImageUrl = it.originImageUrl
+                            }
+                        }
+
+                        if (skipHath && !sourceReloaded && !skipHathKey.isNullOrEmpty()) {
+                            sourceReloaded = true
                             forceHtml = true
-                            return@repeat
-                        }.let {
-                            check509(it.imageUrl)
-                            imageUrl = it.imageUrl
-                            skipHathKey = it.skipHathKey
-                            originImageUrl = it.originImageUrl
+                            useSkipHath = true
+                            imageUrl = null
+                            continue
                         }
-                    }
-
-                    if (retries == 0 && skipHath) {
-                        forceHtml = true
-                        return@repeat
                     }
 
                     val (targetImageUrl, referer) = if (original && originImageUrl != null) {
-                        if (retries == 1 && skipHathKey != null) {
-                            originImageUrl += "?nl=$skipHathKey"
+                        val baseOriginUrl = originImageUrl!!
+                        val resolvedOriginUrl = if (sourceReloaded && !skipHathKey.isNullOrEmpty() && "nl=" !in baseOriginUrl) {
+                            val sep = if ('?' in baseOriginUrl) '&' else '?'
+                            "$baseOriginUrl${sep}nl=$skipHathKey"
+                        } else {
+                            baseOriginUrl
                         }
                         val pageUrl = EhUrl.getPageUrl(galleryInfo.gid, index, pToken)
-                        EhEngine.getOriginalImageUrl(originImageUrl!!, pageUrl) to referer
+                        EhEngine.getOriginalImageUrl(resolvedOriginUrl, pageUrl) to referer
                     } else {
-                        // Original image url won't change, so only set forceHtml in this case
-                        forceHtml = true
                         imageUrl to null
                     }
                     checkNotNull(targetImageUrl)
 
-                    runCatching {
+                    val downloadResult = runCatching {
                         logcat(WORKER_DEBUG_TAG) { "Start download image $index" }
                         spiderDen.makeHttpCallAndSaveImage(
                             index,
@@ -686,14 +722,41 @@ class SpiderQueen private constructor(val galleryInfo: GalleryInfo) : CoroutineS
                         logcat(WORKER_DEBUG_TAG) { "Download image $index succeed" }
                         updatePageState(index, STATE_FINISHED)
                         return
-                    }.onFailure {
+                    }
+                    val ex = downloadResult.exceptionOrNull()
+                    if (ex != null) {
                         spiderDen.removeIntermediateFiles(index)
                         logcat(WORKER_DEBUG_TAG) { "Download image $index failed" }
-                        when (it) {
-                            is CancellationException, is FileNotFoundException -> throw it
+                        when (ex) {
+                            is CancellationException, is FileNotFoundException -> throw ex
                         }
-                        error = it.displayString()
-                        delay(calculateBackoffDelay(retries))
+                        error = ex.displayString()
+                        when {
+                            !sourceReloaded && sameUrlRetries < 1 -> {
+                                sameUrlRetries++
+                                retrySameUrl = true
+                                delay(calculateBackoffDelay(sameUrlRetries - 1))
+                            }
+                            !sourceReloaded && !skipHathKey.isNullOrEmpty() -> {
+                                sourceReloaded = true
+                                sameUrlRetries = 0
+                                retrySameUrl = false
+                                forceHtml = true
+                                useSkipHath = true
+                                imageUrl = null
+                                delay(calculateBackoffDelay(1))
+                            }
+                            !sourceReloaded && original -> {
+                                sourceReloaded = true
+                                sameUrlRetries = 0
+                                retrySameUrl = false
+                                forceHtml = true
+                                useSkipHath = false
+                                imageUrl = null
+                                delay(calculateBackoffDelay(1))
+                            }
+                            else -> break
+                        }
                     }
                 }
             }.onFailure {
