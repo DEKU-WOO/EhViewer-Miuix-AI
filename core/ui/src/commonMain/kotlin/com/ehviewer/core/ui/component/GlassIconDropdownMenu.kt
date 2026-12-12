@@ -95,6 +95,7 @@ fun BoxScope.GlassIconDropdownMenu(
         LocalWindowInfo.current.containerSize.height.toDp()
     }.takeIf { it > 0.dp } ?: 720.dp
 
+    val effectiveBackdrop = (backdrop ?: LocalPopupBackdrop.current)?.guarded()
     GlassTransformPopup(
         show = show,
         onDismissRequest = {
@@ -102,7 +103,7 @@ fun BoxScope.GlassIconDropdownMenu(
             onDismissRequest()
         },
         anchor = anchor,
-        backdrop = backdrop?.guarded(),
+        backdrop = effectiveBackdrop,
         anchorContent = {
             // 空锚点内容也保留非零测量尺寸，避免展开动画出现除零或 NaN 缩放。
             Box(modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 1.dp)) {
@@ -148,7 +149,7 @@ fun BoxScope.GlassIconDropdownMenu(
             show = true,
             anchorBounds = parentBounds,
             onDismissRequest = { activeSubmenuIndex = null },
-            backdrop = backdrop?.guarded(),
+            backdrop = effectiveBackdrop,
             sizing = sizing,
             visuals = visuals,
         ) {

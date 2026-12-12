@@ -48,6 +48,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalPopupBackdrop
+import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.component.Slider
 import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
 import com.ehviewer.core.ui.theme.activeAccentColor
@@ -448,7 +450,7 @@ fun SimpleMenuPreference(
     summary: String? = null,
     icon: ImageVector? = null,
     itemIcons: List<ImageVector>? = null,
-    backdrop: Backdrop? = LocalBackdrop.current,
+    backdrop: Backdrop? = LocalPopupBackdrop.current ?: LocalBackdrop.current,
     enabled: Boolean = true,
 ) {
     GlassDropdownPreference(
@@ -456,7 +458,7 @@ fun SimpleMenuPreference(
         summary = summary,
         items = items,
         selectedIndex = selectedIndex,
-        backdrop = backdrop,
+        backdrop = backdrop?.guarded(),
         visuals = liquidGlassPopupVisuals(),
         showValue = true,
         enabled = enabled,

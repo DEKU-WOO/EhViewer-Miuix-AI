@@ -95,6 +95,7 @@ import com.ehviewer.core.ui.component.LiquidGlassNavHighlight
 import com.ehviewer.core.ui.component.LiquidGlassSurface
 import com.ehviewer.core.ui.component.LocalBackdrop
 import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
+import com.ehviewer.core.ui.component.LocalPopupBackdrop
 import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.component.SquircleShape
 import com.ehviewer.core.ui.component.blurBackdropSource
@@ -923,7 +924,7 @@ fun SearchBarScreen(
                 show = showImageSearchPopup && expanded,
                 onDismissRequest = { showImageSearchPopup = false },
                 anchor = imageSearchAnchor,
-                backdrop = activeBackdrop,
+                backdrop = (activeBackdrop ?: LocalPopupBackdrop.current)?.guarded(),
                 anchorContent = {
                     Icon(
                         imageVector = MiuixIcons.Image,

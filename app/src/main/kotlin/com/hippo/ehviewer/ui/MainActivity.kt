@@ -87,6 +87,7 @@ import com.ehviewer.core.ui.component.LabeledCheckbox
 import com.ehviewer.core.ui.component.LiquidGlassSnackbar
 import com.ehviewer.core.ui.component.LocalBackdrop
 import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
+import com.ehviewer.core.ui.component.LocalPopupBackdrop
 import com.ehviewer.core.ui.component.LocalSideSheetState
 import com.ehviewer.core.ui.component.LocalTabGesturePosition
 import com.ehviewer.core.ui.component.MutableSideSheet
@@ -525,6 +526,7 @@ class MainActivity : AppCompatActivity() {
 
             CompositionLocalProvider(
                 LocalBackdrop provides contentBackdrop,
+                LocalPopupBackdrop provides contentBackdrop,
                 LocalSideSheetState provides sideSheetState,
                 LocalDrawerHandle provides drawerHandle,
                 LocalSnackBarHostState provides snackbarState,

@@ -143,8 +143,8 @@ val LiquidGlassOverlayHighlightDark = EdgeStroke(
 /**
  * 弹窗/菜单统一的高通透玻璃材质。
  *
- * 直接构造单层通透材质：18.dp 背景模糊 + 深色暮紫基底 #251A38 (0.22f) / 浅色纯白 (0.18f) 低不透明底色，
- * 保持清透感不变并提升深色紫调底韵，确保透过弹窗能清晰看到背后画廊封面。
+ * 直接构造单层通透材质：18.dp 背景模糊 + 深色暮紫基底 #251A38 (0.26f) / 浅色纯白 (0.22f) 清透底色，
+ * 配合斜向双峰高光描边，确保弹窗与设置页下拉菜单柔和透出背后文字与画廊封面光影。
  */
 @Composable
 fun liquidGlassOverlayMaterial(dialog: Boolean = false): GlassMaterial {
@@ -153,7 +153,7 @@ fun liquidGlassOverlayMaterial(dialog: Boolean = false): GlassMaterial {
     return GlassMaterial(
         blurRadius = 18.dp,
         first = GlassColorLayer(
-            color = tint.copy(alpha = if (isDark) 0.22f else 0.18f),
+            color = tint.copy(alpha = if (isDark) 0.26f else 0.22f),
             mode = GlassColorBlendMode.SrcOver,
         ),
     )
@@ -206,7 +206,7 @@ fun LiquidGlassDialog(
 ) = GlassDialog(
     show = show,
     onDismissRequest = onDismissRequest,
-    backdrop = LocalBackdrop.current?.guarded(),
+    backdrop = (LocalPopupBackdrop.current ?: LocalBackdrop.current)?.guarded(),
     modifier = modifier,
     enableWindowDim = enableWindowDim,
     title = title,
@@ -253,7 +253,7 @@ fun LiquidGlassBottomSheet(
     GlassDialog(
         show = show,
         onDismissRequest = onDismissRequest,
-        backdrop = LocalBackdrop.current?.guarded(),
+        backdrop = (LocalPopupBackdrop.current ?: LocalBackdrop.current)?.guarded(),
         modifier = modifier
             .fillMaxWidth()
             .heightIn(max = maxSheetHeight),
@@ -406,6 +406,12 @@ fun LiquidGlassSnackbar(
 }
 
 val LocalBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+
+/**
+ * 专供渲染在独立 `Popup` / `Dialog` 窗口根节点下的弹层组件（如 `GlassDropdownPreference`、`GlassDialog`）
+ * 消费的顶层模糊源。独立窗口不在主窗口 `layerBackdrop` 录制子树内，因此单向采样不会构成 `SkiaDisplayList` 递归环路。
+ */
+val LocalPopupBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
 /**
  * 标记当前组合子树是否位于某个 `layerBackdrop` 录制源容器内部。

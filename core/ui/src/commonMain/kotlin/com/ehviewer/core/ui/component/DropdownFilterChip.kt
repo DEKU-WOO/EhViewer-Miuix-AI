@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.ehviewer.core.ui.liquid.guarded
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
@@ -122,7 +123,7 @@ fun DropdownFilterChip(
                         show = expanded,
                         onDismissRequest = { expanded = false },
                         anchor = anchor,
-                        backdrop = LocalBackdrop.current,
+                        backdrop = (LocalPopupBackdrop.current ?: LocalBackdrop.current)?.guarded(),
                         visuals = liquidGlassPopupVisuals(),
                         anchorContent = {
                             Text(

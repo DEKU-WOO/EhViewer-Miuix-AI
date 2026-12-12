@@ -83,7 +83,9 @@ import com.ehviewer.core.ui.component.SelectionActionBar
 import com.ehviewer.core.ui.component.SelectionTopBar
 import com.ehviewer.core.ui.component.TabletSelectionBottomBar
 import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
+import com.ehviewer.core.ui.component.LocalPopupBackdrop
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
+import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.theme.activeAccentColor
 import com.ehviewer.core.ui.icons.EhIcons
 import com.ehviewer.core.ui.icons.filled.Bookmarks
@@ -864,7 +866,7 @@ private fun GalleryListBody(
                 show = quickSearchMenuShow,
                 onDismissRequest = { closeQuickSearchMenu() },
                 anchor = quickSearchMenuAnchor,
-                backdrop = backdrop,
+                backdrop = (backdrop ?: LocalPopupBackdrop.current)?.guarded(),
                 anchorContent = { Icon(imageVector = EhIcons.Default.Bookmarks, contentDescription = null, modifier = Modifier.size(SearchBarIconSize)) },
                 sizing = GlassPopupSizing(minWidth = 240.dp, maxWidth = 320.dp),
                 visuals = liquidGlassPopupVisuals(),
