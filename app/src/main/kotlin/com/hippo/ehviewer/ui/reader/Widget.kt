@@ -78,7 +78,7 @@ fun SpinnerChoice(
         title = title,
         items = items,
         selectedIndex = selectedIndex,
-        backdrop = (LocalPopupBackdrop.current ?: LocalBackdrop.current)?.guarded(),
+        backdrop = (LocalBackdrop.current ?: LocalPopupBackdrop.current)?.guarded(),
         visuals = liquidGlassPopupVisuals(),
         showValue = true,
         startAction = readerSettingStartAction(icon),

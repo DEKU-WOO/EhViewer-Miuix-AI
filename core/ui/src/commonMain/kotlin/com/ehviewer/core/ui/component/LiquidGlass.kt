@@ -146,10 +146,10 @@ private val DarkSnackbarGlassBase = Color(0xFF271D2F)
 private val LightSnackbarTextColor = Color(0xFF1E1624)
 
 /**
- * 弹窗/菜单统一的高通透玻璃材质。
+ * 弹窗/菜单统一的高通透玻璃材质（以阅读器设置底图通透毛玻璃为全应用唯一标杆）。
  *
- * 直接构造单层通透材质：18.dp 背景模糊 + 深色暗紫玻璃基底 #16101C (0.56f) / 浅色纯白 (0.68f)，
- * 配合柔和斜向双峰高光描边，确保弹窗、设置页下拉菜单与阅读设置内下拉菜单既保留清透毛玻璃质感，又保证文字清晰易读。
+ * 直接构造单层通透材质：18.dp 实时背景模糊 + 深色暗紫玻璃基底 #16101C (0.30f) / 浅色纯白 (0.28f)，
+ * 配合柔和发丝级斜向双峰高光描边，确保所有锚点菜单、对话框与底部抽屉视觉通透度完全一致。
  */
 @Composable
 fun liquidGlassOverlayMaterial(dialog: Boolean = false): GlassMaterial {
@@ -158,20 +158,20 @@ fun liquidGlassOverlayMaterial(dialog: Boolean = false): GlassMaterial {
     return GlassMaterial(
         blurRadius = 18.dp,
         first = GlassColorLayer(
-            color = tint.copy(alpha = if (isDark) 0.56f else 0.68f),
+            color = tint.copy(alpha = if (isDark) 0.30f else 0.28f),
             mode = GlassColorBlendMode.SrcOver,
         ),
     )
 }
 
-/** 弹窗/抽屉降级态半透明毛玻璃基底色（严禁使用 alpha=1f 纯实心底色）。 */
+/** 弹窗/抽屉降级态半透明毛玻璃基底色（与标杆通透度一致，严禁使用 alpha=1f 纯实心底色）。 */
 @Composable
 private fun frostedOverlayContainerColor(): Color {
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     return if (isDark) {
-        DarkOverlayGlassBase.copy(alpha = 0.58f)
+        DarkOverlayGlassBase.copy(alpha = 0.32f)
     } else {
-        Color.White.copy(alpha = 0.68f)
+        Color.White.copy(alpha = 0.30f)
     }
 }
 

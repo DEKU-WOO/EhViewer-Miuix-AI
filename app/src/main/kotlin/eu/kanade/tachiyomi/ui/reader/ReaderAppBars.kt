@@ -38,7 +38,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -113,8 +112,6 @@ fun BoxScope.ReaderAppBars(
         enter = slideInVertically(initialOffsetY = { -it }, animationSpec = animationSpec),
         exit = slideOutVertically(targetOffsetY = { -it }, animationSpec = animationSpec),
     ) {
-        val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-        val topBarTintAlpha = if (isDark) 0.60f else 0.72f
         val windowLayout = LocalWindowLayout.current
         val horizontalPadding = if (windowLayout.isWide) 32.dp else 16.dp
         val topPadding = if (windowLayout.isShortLandscape) 6.dp else ReaderTopBarTopBreathing
@@ -132,12 +129,11 @@ fun BoxScope.ReaderAppBars(
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 1) 左侧：与右侧标题胶囊同源的高可读正圆形液态玻璃返回钮
+            // 1) 左侧：与右侧标题胶囊、底部工具栏 100% 同源的清透正圆形液态玻璃返回钮
             LiquidGlassCircleButton(
                 onClick = { navigator.popBackStack() },
                 backdrop = backdrop,
                 size = LiquidGlassCircleButtonSize,
-                tintAlpha = topBarTintAlpha,
             ) {
                 Icon(
                     imageVector = MiuixIcons.Back,
@@ -149,7 +145,7 @@ fun BoxScope.ReaderAppBars(
 
             Spacer(modifier = Modifier.width(10.dp))
 
-            // 2) 右侧：高可读单层全圆角液态玻璃标题胶囊（移除顶部页码，接入带左右柔和渐隐的跑马灯标题）
+            // 2) 右侧：清透单层全圆角液态玻璃标题胶囊（与底栏进度条及工具栏完全一致的清透液态玻璃参数）
             LiquidGlassSurface(
                 modifier = Modifier
                     .weight(1f)
@@ -160,7 +156,6 @@ fun BoxScope.ReaderAppBars(
                 refractionAmount = 14.dp,
                 highlight = LiquidGlassNavHighlight,
                 containerColor = MiuixTheme.colorScheme.surfaceContainer,
-                tintAlpha = topBarTintAlpha,
                 backdrop = backdrop,
             ) {
                 Box(
@@ -190,8 +185,6 @@ fun BoxScope.ReaderAppBars(
         enter = fadeIn(animationSpec = fadeAnimationSpec) + slideInVertically(initialOffsetY = { it }, animationSpec = animationSpec),
         exit = fadeOut(animationSpec = fadeAnimationSpec) + slideOutVertically(targetOffsetY = { it }, animationSpec = animationSpec),
     ) {
-        val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-        val topBarTintAlpha = if (isDark) 0.60f else 0.72f
         val windowLayout = LocalWindowLayout.current
         // 横屏/宽屏用更宽松的左右内边距；矮视口收紧纵向间距，避免 chrome 吃掉近半屏高
         val horizontalPadding = if (windowLayout.isWide) 32.dp else 16.dp

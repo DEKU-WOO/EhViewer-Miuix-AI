@@ -516,9 +516,6 @@ class MainActivity : AppCompatActivity() {
             }
 
             val contentBackdrop = rememberBlurBackdrop()
-            // 仅在存在同级底部导航栏 / 平板悬浮坞的页面启用根级录制源；
-            // 进入阅读器、画廊详情等无底栏全屏页时自动释放，让页面自身作为唯一单层 Backdrop。
-            val activeContentBackdrop = contentBackdrop.takeIf { showBottomBar }
             val navBarBottomPadding = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
             val mainContentBottomPadding = BottomBarInsetsCalculator.calculateMainContentBottomPadding(
                 isPrimaryDestination = showBottomBar,
@@ -529,8 +526,8 @@ class MainActivity : AppCompatActivity() {
             val effectiveFabPadding = snackbarFabPadding.coerceAtLeast(bottomBarPadding)
 
             CompositionLocalProvider(
-                LocalBackdrop provides activeContentBackdrop,
-                LocalPopupBackdrop provides activeContentBackdrop,
+                LocalBackdrop provides contentBackdrop,
+                LocalPopupBackdrop provides contentBackdrop,
                 LocalSideSheetState provides sideSheetState,
                 LocalDrawerHandle provides drawerHandle,
                 LocalSnackBarHostState provides snackbarState,
@@ -553,7 +550,7 @@ class MainActivity : AppCompatActivity() {
                         ) { data ->
                             LiquidGlassSnackbar(
                                 data = data,
-                                backdrop = activeContentBackdrop,
+                                backdrop = contentBackdrop,
                             )
                         }
                     },
@@ -591,19 +588,20 @@ class MainActivity : AppCompatActivity() {
                         }
 
                         Box(modifier = Modifier.fillMaxSize()) {
-                            // 底层内容区注册为唯一模糊源：HorizontalPager 左右滑动或跨页平推时底栏实时折射新旧页面背景
+                            // 底层内容区注册为根级单向模糊源：
+                            // - 同级上层底栏、平板悬浮坞、Snackbar 与全局 DialogState.Place() 仅消费不录制；
+                            // - 录制源内部严禁透传 contentBackdrop（LocalBackdrop/LocalPopupBackdrop 均置 null），
+                            //   同时传递深度=1，允许页面在需要时建立最多 1 层局部单向 DAG Backdrop。
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .blurBackdropSource(activeContentBackdrop),
+                                    .blurBackdropSource(contentBackdrop),
                             ) {
-                                // 严禁向被 activeContentBackdrop 录制的子树内部透传 activeContentBackdrop（含 LocalBackdrop 与 LocalPopupBackdrop），
-                                // 彻底切断任何页面内联组件或锚点菜单的自引用环路；同时传递深度=1，允许页面建立单层局部 DAG Backdrop。
                                 CompositionLocalProvider(
                                     LocalBackdrop provides null,
                                     LocalPopupBackdrop provides null,
-                                    LocalBackdropDepth provides if (activeContentBackdrop != null) 1 else 0,
-                                    LocalInsideBackdropRecorder provides (activeContentBackdrop != null),
+                                    LocalBackdropDepth provides if (contentBackdrop != null) 1 else 0,
+                                    LocalInsideBackdropRecorder provides (contentBackdrop != null),
                                 ) {
                                     SharedTransitionLayout {
                                         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
@@ -709,8 +707,14 @@ class MainActivity : AppCompatActivity() {
                         MainContent()
                     }
 
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        globalDialogState.Place()
+                    // 全局弹窗/底部抽屉宿主置于底层内容区同级上层，显式消费根级单向 contentBackdrop
+                    CompositionLocalProvider(
+                        LocalBackdrop provides contentBackdrop,
+                        LocalPopupBackdrop provides contentBackdrop,
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            globalDialogState.Place()
+                        }
                     }
 
                     if (startupRelease != null) {
