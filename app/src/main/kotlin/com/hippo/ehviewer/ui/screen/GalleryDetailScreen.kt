@@ -351,7 +351,7 @@ fun AnimatedVisibilityScope.GalleryDetailScreen(args: GalleryDetailScreenArgs, n
                             DetailTopBarCircleAction(
                                 backdrop = backdrop,
                                 onClick = { moreMenuShow = true },
-                                modifier = Modifier.glassPopupAnchor(moreMenuAnchor),
+                                modifier = Modifier.glassPopupAnchor(moreMenuAnchor, cornerRadius = LiquidGlassCircleButtonSize * 0.5f),
                             ) {
                                 Icon(
                                     imageVector = MiuixIcons.More,
