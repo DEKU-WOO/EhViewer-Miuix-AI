@@ -97,6 +97,7 @@ import com.ehviewer.core.ui.component.LocalBackdrop
 import com.ehviewer.core.ui.component.LocalBackdropDepth
 import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
 import com.ehviewer.core.ui.component.LocalPopupBackdrop
+import com.ehviewer.core.ui.component.LocalRecordingBackdrops
 import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.component.SquircleShape
 import com.ehviewer.core.ui.component.blurBackdropSource
@@ -497,6 +498,7 @@ fun SearchBarScreen(
                         CompositionLocalProvider(
                             LocalBackdrop provides null,
                             LocalPopupBackdrop provides null,
+                            LocalRecordingBackdrops provides (LocalRecordingBackdrops.current + listOfNotNull(activeBackdrop)),
                             LocalBackdropDepth provides (LocalBackdropDepth.current + if (activeBackdrop != null) 1 else 0),
                             LocalInsideBackdropRecorder provides (LocalInsideBackdropRecorder.current || activeBackdrop != null),
                         ) {

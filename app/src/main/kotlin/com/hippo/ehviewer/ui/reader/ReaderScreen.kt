@@ -65,6 +65,7 @@ import com.ehviewer.core.ui.component.LiquidGlassBottomSheet
 import com.ehviewer.core.ui.component.LocalBackdrop
 import com.ehviewer.core.ui.component.LocalBackdropDepth
 import com.ehviewer.core.ui.component.LocalPopupBackdrop
+import com.ehviewer.core.ui.component.LocalRecordingBackdrops
 import com.ehviewer.core.ui.component.blurBackdropSource
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.util.Await
@@ -382,6 +383,7 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isExiting: Bool
                     CompositionLocalProvider(
                         LocalBackdrop provides null,
                         LocalPopupBackdrop provides null,
+                        LocalRecordingBackdrops provides (LocalRecordingBackdrops.current + listOfNotNull(readerBackdrop)),
                         LocalBackdropDepth provides (LocalBackdropDepth.current + if (readerBackdrop != null) 1 else 0),
                     ) {
                     GalleryPager(

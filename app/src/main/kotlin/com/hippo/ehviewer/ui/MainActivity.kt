@@ -89,6 +89,7 @@ import com.ehviewer.core.ui.component.LocalBackdrop
 import com.ehviewer.core.ui.component.LocalBackdropDepth
 import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
 import com.ehviewer.core.ui.component.LocalPopupBackdrop
+import com.ehviewer.core.ui.component.LocalRecordingBackdrops
 import com.ehviewer.core.ui.component.LocalSideSheetState
 import com.ehviewer.core.ui.component.LocalTabGesturePosition
 import com.ehviewer.core.ui.component.MutableSideSheet
@@ -600,6 +601,7 @@ class MainActivity : AppCompatActivity() {
                                 CompositionLocalProvider(
                                     LocalBackdrop provides null,
                                     LocalPopupBackdrop provides null,
+                                    LocalRecordingBackdrops provides (LocalRecordingBackdrops.current + listOfNotNull(contentBackdrop)),
                                     LocalBackdropDepth provides if (contentBackdrop != null) 1 else 0,
                                     LocalInsideBackdropRecorder provides (contentBackdrop != null),
                                 ) {

@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.ehviewer.core.ui.liquid.ApplyDialogWindowBlur
+import com.ehviewer.core.ui.liquid.SafeBackdrop
 import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.liquid.lens
 import com.ehviewer.core.ui.liquid.vibrancy
@@ -164,14 +165,18 @@ fun liquidGlassOverlayMaterial(dialog: Boolean = false): GlassMaterial {
     )
 }
 
-/** 弹窗/抽屉降级态半透明毛玻璃基底色（与标杆通透度一致，严禁使用 alpha=1f 纯实心底色）。 */
+/**
+ * 弹窗/抽屉无实时 Backdrop 模糊时的安全兜底基底色：
+ * 仅在 backdrop == null 降级分支生效，使用高可读不透明度（深色 0.86f / 浅色 0.90f），
+ * 严禁在无模糊时使用 30% 低不透明度导致底层文字锐利重影。
+ */
 @Composable
 private fun frostedOverlayContainerColor(): Color {
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     return if (isDark) {
-        DarkOverlayGlassBase.copy(alpha = 0.32f)
+        DarkOverlayGlassBase.copy(alpha = 0.86f)
     } else {
-        Color.White.copy(alpha = 0.30f)
+        Color.White.copy(alpha = 0.90f)
     }
 }
 
@@ -220,14 +225,14 @@ fun LiquidGlassDialog(
     enableWindowDim: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val resolvedBackdrop = (LocalPopupBackdrop.current ?: LocalBackdrop.current)?.guarded()
+    val resolvedBackdrop = (LocalPopupBackdrop.current ?: LocalBackdrop.current).safeConsume()
     val resolvedContainerColor = if (
         backgroundColor == Color.Unspecified ||
         backgroundColor == MiuixTheme.colorScheme.surfaceContainer
     ) {
         frostedOverlayContainerColor()
     } else {
-        backgroundColor.copy(alpha = backgroundColor.alpha.coerceAtMost(0.72f))
+        backgroundColor.copy(alpha = backgroundColor.alpha.coerceAtLeast(0.86f))
     }
     GlassDialog(
         show = show,
@@ -282,7 +287,7 @@ fun LiquidGlassBottomSheet(
     } else {
         Dp.Unspecified
     }
-    val resolvedBackdrop = (LocalPopupBackdrop.current ?: LocalBackdrop.current)?.guarded()
+    val resolvedBackdrop = (LocalPopupBackdrop.current ?: LocalBackdrop.current).safeConsume()
     GlassDialog(
         show = show,
         onDismissRequest = onDismissRequest,
@@ -472,7 +477,27 @@ val LocalBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 val LocalPopupBackdrop = compositionLocalOf<Backdrop?> { null }
 
 /**
- * 当前组合子树所处的 `layerBackdrop` 录制源嵌套深度（0 = 顶层，1 = 位于根级底栏录制源内，>=2 禁止再嵌套录制）。
+ * 精确记录当前组合子树正位于哪些 `layerBackdrop` 录制源容器内部。
+ * 仅当目标 `backdrop in LocalRecordingBackdrops.current` 时判定为自引用环路并拦截；
+ * 多个位于录制源之外的消费者并发读取同一个 Backdrop 绝无递归风险，全部放行。
+ */
+val LocalRecordingBackdrops = compositionLocalOf<Set<Backdrop>> { emptySet() }
+
+/**
+ * 精确防自引用消费入口：
+ * - 若当前子树正处于该 Backdrop 的录制源内部，返回 `null` 切断自引用环路；
+ * - 否则返回带运行时防录制重入守卫的 [Backdrop]。
+ */
+@Composable
+fun Backdrop?.safeConsume(): Backdrop? {
+    if (this == null) return null
+    val raw = if (this is SafeBackdrop) this.delegate else this
+    if (raw in LocalRecordingBackdrops.current) return null
+    return this.guarded()
+}
+
+/**
+ * 当前组合子树所处的 `layerBackdrop` 录制源嵌套深度（保留兼容）。
  */
 val LocalBackdropDepth = compositionLocalOf { 0 }
 

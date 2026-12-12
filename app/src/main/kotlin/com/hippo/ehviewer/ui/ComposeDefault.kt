@@ -26,7 +26,7 @@ inline fun <R> Screen(
     block: @Composable context(MainActivity, SnackbarHostState, DialogState, SharedTransitionScope, TransitionsVisibilityScope, DestinationsNavigator, CoroutineScope)
     () -> R,
 ) = Box(modifier = Modifier.fillMaxSize()) {
-    val dialogState = with(LocalGlobalDialogState.current) { rememberLocal() }
+    val dialogState = LocalGlobalDialogState.current
     with(NoopTransitionsVisibilityScope) {
         togetherWith(scope) {
             block(
@@ -38,7 +38,6 @@ inline fun <R> Screen(
                 navigator,
                 rememberCoroutineScope(),
             )
-            dialogState.Place()
         }
     }
 }

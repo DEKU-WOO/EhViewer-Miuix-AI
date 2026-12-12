@@ -19,7 +19,7 @@ import com.ehviewer.core.ui.component.LocalBackdrop
 import com.ehviewer.core.ui.component.LocalPopupBackdrop
 import com.ehviewer.core.ui.component.Slider
 import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
-import com.ehviewer.core.ui.liquid.guarded
+import com.ehviewer.core.ui.component.safeConsume
 import com.ehviewer.core.ui.theme.DreamyPurplePalette
 import com.ehviewer.core.ui.theme.activeAccentColor
 import top.yukonga.miuix.kmp.basic.CardColors
@@ -78,7 +78,7 @@ fun SpinnerChoice(
         title = title,
         items = items,
         selectedIndex = selectedIndex,
-        backdrop = (LocalBackdrop.current ?: LocalPopupBackdrop.current)?.guarded(),
+        backdrop = (LocalBackdrop.current ?: LocalPopupBackdrop.current).safeConsume(),
         visuals = liquidGlassPopupVisuals(),
         showValue = true,
         startAction = readerSettingStartAction(icon),
