@@ -148,7 +148,7 @@ enum class FloatingBottomBarMode {
     None,
 }
 
-private val iosIndicatorSpecular: EdgeStroke = LiquidGlassNavHighlight
+internal val iosIndicatorSpecular: EdgeStroke = LiquidGlassNavHighlight
 
 // Light reference point in normalized UV coordinate system
 private const val LIGHT_REF_X = 0.5f
@@ -161,7 +161,7 @@ private val GRAVITY_ANGLE_STEP_RAD = (3.0 * PI / 180.0).toFloat() // 3° quantiz
  * Returns a [State] so that reads are deferred to the Draw phase, preventing 50Hz sensor Recompositions.
  */
 @Composable
-private fun rememberQuantizedGravityAngle(enabled: Boolean = true): State<Float> {
+internal fun rememberQuantizedGravityAngle(enabled: Boolean = true): State<Float> {
     if (!enabled) {
         return remember { mutableFloatStateOf((-PI / 2).toFloat()) }
     }
@@ -186,7 +186,7 @@ private fun rememberQuantizedGravityAngle(enabled: Boolean = true): State<Float>
  * Value should be read in draw phase lambda (e.g. `edgeStroke(stroke = { ... })`).
  */
 @Composable
-private fun rememberGravityRotatedHighlight(
+internal fun rememberGravityRotatedHighlight(
     gravityAngle: State<Float>,
     base: EdgeStroke,
     extraDegrees: Float = 0f,

@@ -59,6 +59,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.ehviewer.core.i18n.R
+import com.ehviewer.core.ui.component.FloatingVerticalNavCapsule
 import com.ehviewer.core.ui.component.GlassIconDropdownMenu
 import com.ehviewer.core.ui.component.LiquidGlassNavHighlight
 import com.ehviewer.core.ui.component.LiquidGlassSurface
@@ -71,6 +72,7 @@ import kotlin.math.abs
 import kotlin.math.sign
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
@@ -103,6 +105,8 @@ fun TabletVerticalDock(
     onItemClick: (Int) -> Unit,
     backdrop: Backdrop?,
     modifier: Modifier = Modifier,
+    sensorEnabled: Boolean = true,
+    isExternalPageDragging: () -> Boolean = { false },
 ) {
     if (items.isEmpty()) return
 
@@ -327,66 +331,24 @@ fun TabletVerticalDock(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(TabletDockSegmentGap),
             ) {
-                // ── 第 1 段：最上方纵向导航胶囊（水平宽度恒定，高度随启用导航项自适应） ──
-                LiquidGlassSurface(
-                    shape = CircleShape,
-                    elevation = 6.dp,
-                    refractionHeight = 16.dp,
-                    refractionAmount = 16.dp,
-                    highlight = LiquidGlassNavHighlight,
-                    containerColor = MiuixTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.width(TabletDockWidth),
-                    backdrop = backdrop,
-                ) {
-                    Column(
-                        modifier = Modifier.padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        items.forEachIndexed { index, item ->
-                            val selected = index == selectedIndex
-                            val iconTint by animateColorAsState(
-                                targetValue = if (selected) accent else MiuixTheme.colorScheme.onSurface,
-                                animationSpec = tween(160),
-                                label = "DockNavTint",
-                            )
-                            val indicatorBg by animateColorAsState(
-                                targetValue = if (selected) {
-                                    accent.copy(alpha = if (isDark) 0.22f else 0.14f)
-                                } else {
-                                    Color.Transparent
-                                },
-                                animationSpec = tween(160),
-                                label = "DockNavBg",
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(indicatorBg, CircleShape)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        role = Role.Tab,
-                                    ) {
-                                        if (!selected) {
-                                            TabletDockController.dismissAll()
-                                        }
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onItemClick(index)
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = item.icon,
-                                    contentDescription = item.label,
-                                    tint = iconTint,
-                                    modifier = Modifier.size(21.dp),
-                                )
-                            }
-                        }
-                    }
+                // ── 第 1 段：最上方纵向液态玻璃导航胶囊（果冻弹性放大 + 折射透镜 + 连续跟随 + 边缘刻度震动） ──
+                val navItems = remember(items) {
+                    items.map { NavigationItem(label = it.label, icon = it.icon) }
                 }
+                FloatingVerticalNavCapsule(
+                    items = navItems,
+                    selectedIndex = selectedIndex,
+                    onItemClick = onItemClick,
+                    backdrop = backdrop,
+                    capsuleWidth = TabletDockWidth,
+                    itemSize = 42.dp,
+                    itemGap = 2.dp,
+                    verticalPadding = 6.dp,
+                    iconSize = 21.dp,
+                    sensorEnabled = sensorEnabled,
+                    isExternalPageDragging = isExternalPageDragging,
+                    onBeforeItemClick = { TabletDockController.dismissAll() },
+                )
 
                 // ── 第 2 段：中间正圆形「更多 / 功能」按钮（清透玻璃 + 锚点弹出磨砂菜单） ──
                 GlassIconButton(

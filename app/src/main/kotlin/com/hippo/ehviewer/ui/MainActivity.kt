@@ -679,24 +679,30 @@ class MainActivity : AppCompatActivity() {
                                     }
                                 }
                             } else if (showBottomBar) {
-                                // 平板端横竖屏统一：竖向三段式悬浮坞（多选模式下保持正常显示不隐藏）
-                                TabletVerticalDock(
-                                    items = primaryNavItems.map { (_, stringId, icon) ->
-                                        TabletDockNavItem(
-                                            icon = icon,
-                                            label = stringResource(id = stringId),
-                                        )
-                                    },
-                                    selectedIndex = navSelectedIndex.coerceIn(
-                                        0,
-                                        (primaryNavItems.size - 1).coerceAtLeast(0),
-                                    ),
-                                    onItemClick = { index ->
-                                        visibleNavItems.getOrNull(index)?.let { selectMainNavItem(it) }
-                                    },
-                                    backdrop = contentBackdrop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
+                                // 平板端横竖屏统一：竖向三段式悬浮坞（多选模式下保持正常显示不隐藏），同步注入 Pager 连续位置与拖拽抬升信号
+                                CompositionLocalProvider(
+                                    LocalTabGesturePosition provides tabsViewModel.tabGesturePositionState,
+                                ) {
+                                    TabletVerticalDock(
+                                        items = primaryNavItems.map { (_, stringId, icon) ->
+                                            TabletDockNavItem(
+                                                icon = icon,
+                                                label = stringResource(id = stringId),
+                                            )
+                                        },
+                                        selectedIndex = navSelectedIndex.coerceIn(
+                                            0,
+                                            (primaryNavItems.size - 1).coerceAtLeast(0),
+                                        ),
+                                        onItemClick = { index ->
+                                            visibleNavItems.getOrNull(index)?.let { selectMainNavItem(it) }
+                                        },
+                                        backdrop = contentBackdrop,
+                                        sensorEnabled = isOnMainTabs,
+                                        isExternalPageDragging = { tabsViewModel.pageDraggingState },
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
                             }
                         }
                     }
