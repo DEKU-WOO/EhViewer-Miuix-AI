@@ -553,7 +553,7 @@ class MainActivity : AppCompatActivity() {
                         ) { data ->
                             LiquidGlassSnackbar(
                                 data = data,
-                                backdrop = contentBackdrop,
+                                backdrop = activeContentBackdrop,
                             )
                         }
                     },

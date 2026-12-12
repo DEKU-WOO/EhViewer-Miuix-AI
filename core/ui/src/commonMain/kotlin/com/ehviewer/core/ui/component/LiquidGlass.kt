@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.ehviewer.core.ui.liquid.ApplyDialogWindowBlur
 import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.liquid.lens
 import com.ehviewer.core.ui.liquid.vibrancy
@@ -141,12 +142,14 @@ val LiquidGlassOverlayHighlightDark = EdgeStroke(
 )
 
 private val DarkOverlayGlassBase = Color(0xFF16101C)
+private val DarkSnackbarGlassBase = Color(0xFF271D2F)
+private val LightSnackbarTextColor = Color(0xFF1E1624)
 
 /**
  * 弹窗/菜单统一的高通透玻璃材质。
  *
- * 直接构造单层通透材质：18.dp 背景模糊 + 深色暗紫玻璃基底 #16101C (0.48f) / 浅色纯白 (0.22f)，
- * 配合柔和斜向双峰高光描边，确保弹窗、设置页下拉菜单与阅读设置内下拉菜单既保留清透暗色玻璃质感，又保证文字清晰易读。
+ * 直接构造单层通透材质：18.dp 背景模糊 + 深色暗紫玻璃基底 #16101C (0.56f) / 浅色纯白 (0.68f)，
+ * 配合柔和斜向双峰高光描边，确保弹窗、设置页下拉菜单与阅读设置内下拉菜单既保留清透毛玻璃质感，又保证文字清晰易读。
  */
 @Composable
 fun liquidGlassOverlayMaterial(dialog: Boolean = false): GlassMaterial {
@@ -155,10 +158,21 @@ fun liquidGlassOverlayMaterial(dialog: Boolean = false): GlassMaterial {
     return GlassMaterial(
         blurRadius = 18.dp,
         first = GlassColorLayer(
-            color = tint.copy(alpha = if (isDark) 0.48f else 0.22f),
+            color = tint.copy(alpha = if (isDark) 0.56f else 0.68f),
             mode = GlassColorBlendMode.SrcOver,
         ),
     )
+}
+
+/** 弹窗/抽屉降级态半透明毛玻璃基底色（严禁使用 alpha=1f 纯实心底色）。 */
+@Composable
+private fun frostedOverlayContainerColor(): Color {
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    return if (isDark) {
+        DarkOverlayGlassBase.copy(alpha = 0.58f)
+    } else {
+        Color.White.copy(alpha = 0.68f)
+    }
 }
 
 /**
@@ -202,24 +216,40 @@ fun LiquidGlassDialog(
     summary: String? = null,
     maxWidth: Dp = DialogDefaults.MaxWidth,
     cornerRadius: Dp? = null,
-    backgroundColor: Color = MiuixTheme.colorScheme.surfaceContainer,
+    backgroundColor: Color = Color.Unspecified,
     enableWindowDim: Boolean = true,
     content: @Composable () -> Unit,
-) = GlassDialog(
-    show = show,
-    onDismissRequest = onDismissRequest,
-    backdrop = (LocalPopupBackdrop.current ?: LocalBackdrop.current)?.guarded(),
-    modifier = modifier,
-    enableWindowDim = enableWindowDim,
-    title = title,
-    summary = summary,
-    maxWidth = maxWidth,
-    cornerRadius = cornerRadius,
-    material = liquidGlassOverlayMaterial(dialog = true),
-    stroke = currentOverlayHighlight(),
-    containerColor = backgroundColor,
-    content = content,
-)
+) {
+    val resolvedBackdrop = (LocalPopupBackdrop.current ?: LocalBackdrop.current)?.guarded()
+    val resolvedContainerColor = if (
+        backgroundColor == Color.Unspecified ||
+        backgroundColor == MiuixTheme.colorScheme.surfaceContainer
+    ) {
+        frostedOverlayContainerColor()
+    } else {
+        backgroundColor.copy(alpha = backgroundColor.alpha.coerceAtMost(0.72f))
+    }
+    GlassDialog(
+        show = show,
+        onDismissRequest = onDismissRequest,
+        backdrop = resolvedBackdrop,
+        modifier = modifier,
+        enableWindowDim = enableWindowDim,
+        title = title,
+        summary = summary,
+        maxWidth = maxWidth,
+        cornerRadius = cornerRadius,
+        material = liquidGlassOverlayMaterial(dialog = true),
+        stroke = currentOverlayHighlight(),
+        containerColor = resolvedContainerColor,
+        content = {
+            if (resolvedBackdrop == null) {
+                ApplyDialogWindowBlur(blurRadius = 20.dp)
+            }
+            content()
+        },
+    )
+}
 
 /**
  * 全应用底部悬浮弹出式面板统一入口（替代贴底直角抽屉）：
@@ -252,10 +282,11 @@ fun LiquidGlassBottomSheet(
     } else {
         Dp.Unspecified
     }
+    val resolvedBackdrop = (LocalPopupBackdrop.current ?: LocalBackdrop.current)?.guarded()
     GlassDialog(
         show = show,
         onDismissRequest = onDismissRequest,
-        backdrop = (LocalPopupBackdrop.current ?: LocalBackdrop.current)?.guarded(),
+        backdrop = resolvedBackdrop,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(max = maxSheetHeight),
@@ -267,8 +298,13 @@ fun LiquidGlassBottomSheet(
         insideMargin = insideMargin,
         material = liquidGlassOverlayMaterial(dialog = true),
         stroke = currentOverlayHighlight(),
-        containerColor = MiuixTheme.colorScheme.surfaceContainer,
-        content = content,
+        containerColor = frostedOverlayContainerColor(),
+        content = {
+            if (resolvedBackdrop == null) {
+                ApplyDialogWindowBlur(blurRadius = 20.dp)
+            }
+            content()
+        },
     )
 }
 
@@ -282,13 +318,23 @@ fun LiquidGlassHintCapsule(
     backdrop: Backdrop? = LocalBackdrop.current,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val cornerRadius = 24.dp
-    val capsuleShape = remember { RoundedCornerShape(cornerRadius) }
-    val glassModifier = glassSurface(
-        backdrop = backdrop?.guarded(),
-        visuals = liquidGlassPopupVisuals(),
-        cornerRadius = cornerRadius,
-    )(capsuleShape)
+    val highlight = currentOverlayHighlight()
+    val surfaceModifier = if (backdrop != null && isRuntimeShaderSupported()) {
+        glassSurface(
+            backdrop = backdrop.guarded(),
+            visuals = liquidGlassPopupVisuals(),
+            cornerRadius = cornerRadius,
+        )(CircleShape)
+    } else {
+        val fallbackBg = if (isDark) DarkSnackbarGlassBase.copy(alpha = 0.82f) else Color.White.copy(alpha = 0.88f)
+        Modifier
+            .clip(CircleShape)
+            .background(fallbackBg, CircleShape)
+            .edgeStroke(shape = CircleShape, stroke = highlight)
+    }
+    val textColor = if (isDark) Color.White else LightSnackbarTextColor
 
     Box(
         modifier = modifier
@@ -297,7 +343,7 @@ fun LiquidGlassHintCapsule(
                 liveRegion = LiveRegionMode.Polite
             }
             .widthIn(max = 420.dp)
-            .then(glassModifier),
+            .then(surfaceModifier),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -309,7 +355,7 @@ fun LiquidGlassHintCapsule(
         ) {
             Text(
                 text = message,
-                color = MiuixTheme.colorScheme.onSurface,
+                color = textColor,
                 style = MiuixTheme.textStyles.body2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -329,13 +375,23 @@ fun LiquidGlassSnackbar(
 ) {
     val visuals = data.visuals
     val scope = rememberCoroutineScope()
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val cornerRadius = 24.dp
-    val capsuleShape = remember { RoundedCornerShape(cornerRadius) }
-    val glassModifier = glassSurface(
-        backdrop = backdrop?.guarded(),
-        visuals = liquidGlassPopupVisuals(),
-        cornerRadius = cornerRadius,
-    )(capsuleShape)
+    val highlight = currentOverlayHighlight()
+    val surfaceModifier = if (backdrop != null && isRuntimeShaderSupported()) {
+        glassSurface(
+            backdrop = backdrop.guarded(),
+            visuals = liquidGlassPopupVisuals(),
+            cornerRadius = cornerRadius,
+        )(CircleShape)
+    } else {
+        val fallbackBg = if (isDark) DarkSnackbarGlassBase.copy(alpha = 0.82f) else Color.White.copy(alpha = 0.88f)
+        Modifier
+            .clip(CircleShape)
+            .background(fallbackBg, CircleShape)
+            .edgeStroke(shape = CircleShape, stroke = highlight)
+    }
+    val textColor = if (isDark) Color.White else LightSnackbarTextColor
     val actionColor = activeAccentColor()
 
     Box(
@@ -346,7 +402,7 @@ fun LiquidGlassSnackbar(
             }
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .widthIn(max = 420.dp)
-            .then(glassModifier)
+            .then(surfaceModifier)
             .pointerInput(Unit) {
                 detectTapGestures { /* Consume click */ }
             },
@@ -360,7 +416,7 @@ fun LiquidGlassSnackbar(
         ) {
             Text(
                 text = visuals.message,
-                color = MiuixTheme.colorScheme.onSurface,
+                color = textColor,
                 style = MiuixTheme.textStyles.body2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -602,6 +658,7 @@ fun LiquidGlassCircleButton(
     size: Dp = LiquidGlassCircleButtonSize,
     shape: Shape = CircleShape,
     enabled: Boolean = true,
+    tintAlpha: Float? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     LiquidGlassSurface(
@@ -611,6 +668,7 @@ fun LiquidGlassCircleButton(
         refractionAmount = 14.dp,
         highlight = LiquidGlassNavHighlight,
         containerColor = MiuixTheme.colorScheme.surfaceContainer,
+        tintAlpha = tintAlpha,
         enabled = enabled,
         modifier = modifier.size(size),
         backdrop = backdrop,

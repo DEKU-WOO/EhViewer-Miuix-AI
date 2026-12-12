@@ -1018,26 +1018,27 @@ fun SearchBarScreen(
             if (filter != null) {
                 // 统一为与「清空历史」一致的底部对齐悬浮弹窗：四周等距留白、四角完整大圆角，
                 // 并绘制一整圈连续的微光玻璃描边，替代贴底抽屉
-                LiquidGlassDialog(
-                    show = showFilterSheet,
-                    modifier = Modifier,
-                    onDismissRequest = {
-                        showFilterSheet = false
-                        onPersistFilter()
-                    },
-                    cornerRadius = FilterDialogCornerRadius,
-                    backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
-                ) {
-                    CompositionLocalProvider(LocalBackdrop provides null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 560.dp)
-                                // 滚动兜底只能加在弹层这一侧：同一个 filter() 也会作为 LazyColumn 的
-                                // item 渲染，在 item 内嵌 verticalScroll 会因无限高度约束直接抛异常
-                                .verticalScroll(rememberScrollState()),
-                        ) {
-                            filter()
+                CompositionLocalProvider(LocalPopupBackdrop provides activeBackdrop) {
+                    LiquidGlassDialog(
+                        show = showFilterSheet,
+                        modifier = Modifier,
+                        onDismissRequest = {
+                            showFilterSheet = false
+                            onPersistFilter()
+                        },
+                        cornerRadius = FilterDialogCornerRadius,
+                    ) {
+                        CompositionLocalProvider(LocalBackdrop provides null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 560.dp)
+                                    // 滚动兜底只能加在弹层这一侧：同一个 filter() 也会作为 LazyColumn 的
+                                    // item 渲染，在 item 内嵌 verticalScroll 会因无限高度约束直接抛异常
+                                    .verticalScroll(rememberScrollState()),
+                            ) {
+                                filter()
+                            }
                         }
                     }
                 }

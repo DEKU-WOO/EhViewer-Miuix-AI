@@ -269,73 +269,6 @@ fun GalleryDetailContent(
         }
     }
 
-    suspend fun searchGalleryCover(info: GalleryInfo) {
-        val key = info.thumbKey
-        if (key.isNullOrEmpty()) {
-            snackbar(string(R.string.error_cant_save_image))
-            return
-        }
-        val hash = withIOContext {
-            var snapshot = EhApplication.thumbCache.openSnapshot(key)
-            if (snapshot == null) {
-                imageRequest(info).execute()
-                snapshot = EhApplication.thumbCache.openSnapshot(key)
-            }
-            snapshot?.use { it.data.sha1() }
-        }
-        if (hash != null) {
-            withUIContext {
-                navigate(
-                    ListUrlBuilder(
-                        mode = ListUrlBuilder.MODE_IMAGE_SEARCH,
-                        hash = hash,
-                    ).asDst(),
-                )
-            }
-        } else {
-            snackbar(string(R.string.error_cant_save_image))
-        }
-    }
-
-    fun onCoverClick() {
-        launch {
-            dialog { cont ->
-                LiquidGlassBottomSheet(
-                    show = true,
-                    modifier = Modifier,
-                    onDismissRequest = { cont.cancel() },
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .padding(vertical = 8.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp)
-                                .height(52.dp)
-                                .clip(SquircleShape(14.dp))
-                                .clickable(role = Role.Button) {
-                                    cont.resume(Unit)
-                                    launchIO {
-                                        searchGalleryCover(galleryInfo)
-                                    }
-                                }
-                                .padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(imageVector = MiuixIcons.Search, contentDescription = null, tint = activeAccentColor())
-                            Spacer(modifier = Modifier.size(20.dp))
-                            Text(text = stringResource(id = R.string.image_search), style = MiuixTheme.textStyles.body1)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     val filterAdded = stringResource(R.string.filter_added)
     fun showFilterUploaderDialog(galleryInfo: GalleryInfo) {
         val uploader = galleryInfo.uploader
@@ -489,7 +422,7 @@ fun GalleryDetailContent(
                             onCategoryChipClick = ::onCategoryChipClick,
                             rating = displayRating,
                             onRatingClick = if (galleryDetail != null) ::showRateDialog else null,
-                            onCoverClick = ::onCoverClick,
+                            onCoverClick = null,
                             modifier = Modifier.fillMaxWidth().padding(vertical = keylineMargin),
                         )
                         Row {
@@ -602,7 +535,7 @@ fun GalleryDetailContent(
                         onCategoryChipClick = ::onCategoryChipClick,
                         rating = displayRating,
                         onRatingClick = if (galleryDetail != null) ::showRateDialog else null,
-                        onCoverClick = ::onCoverClick,
+                        onCoverClick = null,
                         modifier = Modifier.fillMaxWidth().padding(vertical = keylineMargin),
                     )
                 }
@@ -676,7 +609,7 @@ fun GalleryDetailContent(
                             onCategoryChipClick = ::onCategoryChipClick,
                             rating = displayRating,
                             onRatingClick = if (galleryDetail != null) ::showRateDialog else null,
-                            onCoverClick = ::onCoverClick,
+                            onCoverClick = null,
                             modifier = Modifier.width(dimensionResource(id = com.hippo.ehviewer.R.dimen.gallery_detail_card_landscape_width)).padding(vertical = keylineMargin),
                         )
                         Column(

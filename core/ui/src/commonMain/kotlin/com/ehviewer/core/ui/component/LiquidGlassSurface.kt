@@ -1,7 +1,6 @@
 package com.ehviewer.core.ui.component
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
@@ -27,6 +26,9 @@ import top.yukonga.miuix.kmp.material.edgeStroke
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+private val DarkSurfaceFallbackBase = Color(0xFF1E1624)
+private val DarkSurfaceTintBase = Color(0xFF16101C)
+
 /**
  * 通用液态玻璃材质容器 (Liquid Glass Surface)。
  * 结合超椭圆曲率、物理透镜折射、高光边缘渲染与多级优雅降级。
@@ -41,24 +43,31 @@ fun LiquidGlassSurface(
     refractionHeight: Dp = 16.dp,
     refractionAmount: Dp = 16.dp,
     highlight: EdgeStroke? = null,
+    tintAlpha: Float? = null,
     enabled: Boolean = true,
     contentAlignment: Alignment = Alignment.Center,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    val shaderSupported = isRuntimeShaderSupported() && backdrop != null
+    val shaderSupported = isRuntimeShaderSupported() && backdrop != null && enabled
 
     // 高光随当前主题取明/暗预设，与 LiquidGlass、FloatingBottomBar 保持一致
-    val specularHighlight = if (isDark) LiquidGlassHighlightDark else LiquidGlassHighlightLight
+    val specularHighlight = highlight ?: if (isDark) LiquidGlassHighlightDark else LiquidGlassHighlightLight
 
+    // 严禁任何降级分支输出 alpha == 0f / Color.Transparent 全透明无底板
     val finalContainerColor = if (shaderSupported) {
-        // 深浅模式统一使用极薄通透遮罩，保留底层封面与列表的真实色彩
-        if (isDark) DreamyPurplePalette.DarkGlassBase.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.06f)
-    } else if (backdrop != null) {
-        val blurBase = if (isDark) DreamyPurplePalette.DarkGlassBase else containerColor
-        blurBase.copy(alpha = if (isDark) 0.62f else 0.72f)
+        if (tintAlpha != null) {
+            if (isDark) DarkSurfaceTintBase.copy(alpha = tintAlpha) else Color.White.copy(alpha = tintAlpha)
+        } else {
+            // 深浅模式统一使用极薄通透遮罩，保留底层封面与列表的真实色彩
+            if (isDark) DreamyPurplePalette.DarkGlassBase.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.06f)
+        }
+    } else if (backdrop != null && enabled) {
+        val blurBase = if (isDark) DarkSurfaceTintBase else Color.White
+        val alpha = tintAlpha ?: if (isDark) 0.62f else 0.72f
+        blurBase.copy(alpha = alpha)
     } else {
-        containerColor
+        if (isDark) DarkSurfaceFallbackBase.copy(alpha = 0.80f) else Color.White.copy(alpha = 0.85f)
     }
 
     Box(
@@ -96,8 +105,8 @@ fun LiquidGlassSurface(
                             )
                         },
                         onDrawSurface = { drawRect(finalContainerColor) },
-                    ).edgeStroke(shape = shape, stroke = highlight ?: specularHighlight)
-                } else if (backdrop != null) {
+                    ).edgeStroke(shape = shape, stroke = specularHighlight)
+                } else if (backdrop != null && enabled) {
                     Modifier.drawBackdrop(
                         backdrop = backdrop.guarded(),
                         shape = { shape },
@@ -106,15 +115,11 @@ fun LiquidGlassSurface(
                             blur(3.dp.toPx(), 3.dp.toPx())
                         },
                         onDrawSurface = { drawRect(finalContainerColor) },
-                    )
+                    ).edgeStroke(shape = shape, stroke = specularHighlight)
                 } else {
                     Modifier
                         .background(finalContainerColor, shape)
-                        .border(
-                            width = 1.dp,
-                            color = if (isDark) MiuixTheme.colorScheme.outline.copy(alpha = 0.72f) else DreamyPurplePalette.Primary.copy(alpha = 0.08f),
-                            shape = shape,
-                        )
+                        .edgeStroke(shape = shape, stroke = specularHighlight)
                 },
             ),
         contentAlignment = contentAlignment,
