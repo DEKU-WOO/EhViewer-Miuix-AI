@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.liquid.lens
 import com.ehviewer.core.ui.liquid.vibrancy
 import com.ehviewer.core.ui.theme.DreamyPurplePalette
@@ -80,7 +81,7 @@ fun LiquidGlassSurface(
             .then(
                 if (backdrop != null && shaderSupported) {
                     Modifier.drawBackdrop(
-                        backdrop = backdrop,
+                        backdrop = backdrop.guarded(),
                         shape = { shape },
                         enabled = enabled,
                         effects = {
@@ -98,7 +99,7 @@ fun LiquidGlassSurface(
                     ).edgeStroke(shape = shape, stroke = highlight ?: specularHighlight)
                 } else if (backdrop != null) {
                     Modifier.drawBackdrop(
-                        backdrop = backdrop,
+                        backdrop = backdrop.guarded(),
                         shape = { shape },
                         enabled = enabled,
                         effects = {

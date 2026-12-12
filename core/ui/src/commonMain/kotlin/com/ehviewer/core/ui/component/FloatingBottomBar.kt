@@ -59,6 +59,7 @@ import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
 import com.ehviewer.core.ui.animation.DampedDragAnimation
 import com.ehviewer.core.ui.animation.InteractiveHighlight
+import com.ehviewer.core.ui.liquid.BackdropReentryGuard
 import com.ehviewer.core.ui.liquid.rememberCombinedBackdrop
 import com.ehviewer.core.ui.theme.DreamyPurplePalette
 import com.ehviewer.core.ui.theme.activeAccentColor
@@ -76,6 +77,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.material.EdgeStroke
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
@@ -241,7 +243,12 @@ fun FloatingBottomBar(
         colors.containerColor
     }
 
-    val tabsBackdrop = rememberLayerBackdrop()
+    val tabsBackdropRef = remember { arrayOfNulls<LayerBackdrop>(1) }
+    val tabsBackdrop = rememberLayerBackdrop {
+        BackdropReentryGuard.withRecording(tabsBackdropRef[0]) {
+            drawContent()
+        }
+    }.also { tabsBackdropRef[0] = it }
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val animationScope = rememberCoroutineScope()

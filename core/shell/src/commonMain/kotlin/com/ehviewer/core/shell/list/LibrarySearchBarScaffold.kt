@@ -61,6 +61,8 @@ import androidx.compose.ui.unit.dp
 import com.ehviewer.core.i18n.MR
 import com.ehviewer.core.ui.component.LiquidGlassSurface
 import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
+import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.component.SquircleShape
 import com.ehviewer.core.ui.component.blurBackdropSource
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
@@ -185,7 +187,7 @@ fun LibrarySearchBarScaffold(
                                         .fillMaxWidth()
                                         .height(statusBarPadding)
                                         .progressiveTextureBlur(
-                                            backdrop = backdrop,
+                                            backdrop = backdrop.guarded(),
                                             shape = RectangleShape,
                                             gradient = ProgressiveBlur.Top,
                                             blurRadius = 20f,
@@ -229,7 +231,12 @@ fun LibrarySearchBarScaffold(
                             .fillMaxSize()
                             .blurBackdropSource(backdrop),
                     ) {
-                        content(effectivePaddingValues)
+                        CompositionLocalProvider(
+                            LocalBackdrop provides null,
+                            LocalInsideBackdropRecorder provides (LocalInsideBackdropRecorder.current || backdrop != null),
+                        ) {
+                            content(effectivePaddingValues)
+                        }
                     }
                 },
             )

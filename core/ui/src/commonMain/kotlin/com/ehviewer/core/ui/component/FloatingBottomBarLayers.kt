@@ -52,6 +52,7 @@ import androidx.compose.ui.util.lerp
 import com.ehviewer.core.ui.animation.DampedDragAnimation
 import com.ehviewer.core.ui.animation.InteractiveHighlight
 import com.ehviewer.core.ui.liquid.InnerShadow
+import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.liquid.innerShadow
 import com.ehviewer.core.ui.liquid.lens
 import com.ehviewer.core.ui.theme.DreamyPurplePalette
@@ -115,7 +116,7 @@ internal fun BottomBarBaseLayer(
                 .then(
                     if (backdrop != null && isLiquidGlassMode) {
                         Modifier.drawBackdrop(
-                            backdrop = backdrop,
+                            backdrop = backdrop.guarded(),
                             shape = { pillShape },
                             effects = {
                                 padding = maxOf(padding, 40.dp.toPx())
@@ -142,7 +143,7 @@ internal fun BottomBarBaseLayer(
                         )
                     } else if (backdrop != null && isBlurMode) {
                         Modifier.drawBackdrop(
-                            backdrop = backdrop,
+                            backdrop = backdrop.guarded(),
                             shape = { pillShape },
                             effects = {
                                 blur(3.dp.toPx(), 3.dp.toPx())
@@ -200,22 +201,9 @@ internal fun BottomBarActiveTabsLayer(
                     .alpha(0f)
                     .layerBackdrop(tabsBackdrop)
                     .graphicsLayer { translationX = panelOffsetState.value }
-                    .drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { pillShape },
-                        enabled = activeBackdropSampling,
-                        effects = {
-                            blur(3.dp.toPx(), 3.dp.toPx())
-                            lens(
-                                refractionHeight = 7.dp.toPx(),
-                                refractionAmount = 28.dp.toPx(),
-                                depthEffect = true,
-                                chromaticAberration = 0.12f,
-                                centerMagnification = 1.03f,
-                            )
-                        },
-                        onDrawSurface = { drawRect(containerColor) },
-                    )
+                    // 仅录制高亮态 Tab 内容本身，禁止在 tabsBackdrop 录制容器内部再次嵌套 drawBackdrop(backdrop)
+                    // （underlying backdrop 已由 BottomBarIndicatorLayer 的 combinedBackdrop 单向采样）。
+                    .background(containerColor, pillShape)
                     .then(if (activeBackdropSampling && interactiveHighlight != null) interactiveHighlight.modifier else Modifier)
                     .height(NavBarHeight)
                     .padding(horizontal = NavBarInsidePadding, vertical = NavBarVerticalPadding),
@@ -268,7 +256,7 @@ internal fun BottomBarIndicatorLayer(
                     .then(interactiveHighlight?.gestureModifier ?: Modifier)
                     .then(dampedDragAnimation.modifier)
                     .drawBackdrop(
-                        backdrop = combinedBackdrop,
+                        backdrop = combinedBackdrop.guarded(),
                         shape = { pillShape },
                         enabled = activeBackdropSampling,
                         effects = {

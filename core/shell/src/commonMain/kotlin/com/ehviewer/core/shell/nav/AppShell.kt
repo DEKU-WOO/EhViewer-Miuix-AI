@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.ehviewer.core.ui.component.IosLiquidGlassNavigationBar
+import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
 import com.ehviewer.core.ui.component.blurBackdropSource
 import com.ehviewer.core.ui.util.BottomBarInsetsCalculator
 import com.ehviewer.core.ui.util.LocalBottomBarContentPadding
@@ -99,7 +101,12 @@ fun AppShell(
                         .fillMaxSize()
                         .blurBackdropSource(backdrop),
                 ) {
-                    content()
+                    CompositionLocalProvider(
+                        LocalBackdrop provides null,
+                        LocalInsideBackdropRecorder provides (LocalInsideBackdropRecorder.current || backdrop != null),
+                    ) {
+                        content()
+                    }
                 }
                 if (chrome == NavigationChrome.BottomBar) {
                     // Row 作用域内须 FQN：RowScope.AnimatedVisibility 扩展会抢解析（与桌面壳既有写法一致）

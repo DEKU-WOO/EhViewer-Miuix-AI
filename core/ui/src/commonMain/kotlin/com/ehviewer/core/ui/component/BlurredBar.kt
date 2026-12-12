@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ehviewer.core.ui.liquid.BackdropReentryGuard
+import com.ehviewer.core.ui.liquid.guarded
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
@@ -41,12 +43,16 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  */
 @Composable
 fun rememberBlurBackdrop(enableBlur: Boolean = true): LayerBackdrop? {
-    if (!enableBlur || !isRuntimeShaderSupported()) return null
+    if (!enableBlur || !isRuntimeShaderSupported() || LocalInsideBackdropRecorder.current) return null
     val surfaceColor = MiuixTheme.colorScheme.surface
-    return rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
+    val selfRef = remember { arrayOfNulls<LayerBackdrop>(1) }
+    val backdrop = rememberLayerBackdrop {
+        BackdropReentryGuard.withRecording(selfRef[0]) {
+            drawRect(surfaceColor)
+            drawContent()
+        }
+    }.also { selfRef[0] = it }
+    return backdrop
 }
 
 /**
@@ -93,7 +99,7 @@ fun BlurredBar(
                         .requiredHeight(with(density) { barHeightPx.toDp() } + scrimExtraHeight)
                         .graphicsLayer { alpha = alphaProvider() }
                         .progressiveTextureBlur(
-                            backdrop = backdrop,
+                            backdrop = backdrop.guarded(),
                             shape = RectangleShape,
                             // 模糊权重从顶部满强度连续衰减到底部 0，恢复自然渐隐而非整块均匀半透
                             gradient = ProgressiveBlur.Top,

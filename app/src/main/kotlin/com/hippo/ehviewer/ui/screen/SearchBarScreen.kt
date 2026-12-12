@@ -94,6 +94,8 @@ import com.ehviewer.core.ui.component.LiquidGlassCircleButtonSize
 import com.ehviewer.core.ui.component.LiquidGlassNavHighlight
 import com.ehviewer.core.ui.component.LiquidGlassSurface
 import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
+import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.component.SquircleShape
 import com.ehviewer.core.ui.component.blurBackdropSource
 import com.ehviewer.core.ui.component.liquidGlassClearMaterial
@@ -424,7 +426,7 @@ fun SearchBarScreen(
                                             .fillMaxWidth()
                                             .requiredHeight(scrimTotalDp)
                                             .progressiveTextureBlur(
-                                                backdrop = activeBackdrop,
+                                                backdrop = activeBackdrop.guarded(),
                                                 shape = RectangleShape,
                                                 // 模糊权重从顶部满强度连续衰减到底部 0，恢复自然渐隐
                                                 gradient = ProgressiveBlur.Top,
@@ -490,7 +492,12 @@ fun SearchBarScreen(
                             .fillMaxSize()
                             .blurBackdropSource(activeBackdrop),
                     ) {
-                        content(effectivePaddingValues)
+                        CompositionLocalProvider(
+                            LocalBackdrop provides null,
+                            LocalInsideBackdropRecorder provides (LocalInsideBackdropRecorder.current || activeBackdrop != null),
+                        ) {
+                            content(effectivePaddingValues)
+                        }
                     }
                 },
             )

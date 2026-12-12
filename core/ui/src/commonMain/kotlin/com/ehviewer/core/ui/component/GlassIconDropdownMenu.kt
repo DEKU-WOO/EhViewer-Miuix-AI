@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.theme.activeAccentColor
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
@@ -101,7 +102,7 @@ fun BoxScope.GlassIconDropdownMenu(
             onDismissRequest()
         },
         anchor = anchor,
-        backdrop = backdrop,
+        backdrop = backdrop?.guarded(),
         anchorContent = {
             // 空锚点内容也保留非零测量尺寸，避免展开动画出现除零或 NaN 缩放。
             Box(modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 1.dp)) {
@@ -147,7 +148,7 @@ fun BoxScope.GlassIconDropdownMenu(
             show = true,
             anchorBounds = parentBounds,
             onDismissRequest = { activeSubmenuIndex = null },
-            backdrop = backdrop,
+            backdrop = backdrop?.guarded(),
             sizing = sizing,
             visuals = visuals,
         ) {

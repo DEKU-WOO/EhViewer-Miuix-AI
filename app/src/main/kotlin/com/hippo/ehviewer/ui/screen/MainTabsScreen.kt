@@ -301,14 +301,16 @@ fun AnimatedVisibilityScope.MainTabsScreen(navigator: DestinationsNavigator) {
             state = pagerState,
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    translationX = if (activeSlide != null) {
-                        activeSlide.direction * (1f - crossProgress.value) * containerWidthPx
+                .then(
+                    if (activeSlide != null) {
+                        Modifier.graphicsLayer {
+                            translationX = activeSlide.direction * (1f - crossProgress.value) * containerWidthPx
+                        }
                     } else {
-                        0f
-                    }
-                },
-            beyondViewportPageCount = 1,
+                        Modifier
+                    },
+                ),
+            beyondViewportPageCount = 0,
             userScrollEnabled = !SelectionModeController.active &&
                 !SearchExpandController.expanded &&
                 !TabletDockController.isSearchExpanded &&

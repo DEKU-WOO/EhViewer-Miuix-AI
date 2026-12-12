@@ -12,7 +12,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
@@ -86,9 +85,13 @@ fun Modifier.sharedBounds(
 
 @Composable
 context(_: SharedTransitionScope, _: TransitionsVisibilityScope, _: SETNodeGenerator)
-inline fun SharedElementBox(key: String, shape: Shape, crossinline content: @Composable BoxScope.() -> Unit) {
-    val modifier = Modifier.sharedBounds(key = key).clip(shape)
-    CompositionLocalProvider { Box(modifier = modifier, content = content) }
+inline fun SharedElementBox(
+    key: String,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    crossinline content: @Composable BoxScope.() -> Unit,
+) {
+    Box(modifier = modifier.sharedBounds(key = key).clip(shape), content = content)
 }
 
 data class SETNode(

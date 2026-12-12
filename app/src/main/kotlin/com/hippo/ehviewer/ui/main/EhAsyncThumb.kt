@@ -4,9 +4,7 @@ import android.view.Choreographer
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -19,7 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -33,7 +31,6 @@ import com.ehviewer.core.ui.util.TransitionsVisibilityScope
 import com.ehviewer.core.ui.util.thenIf
 import com.hippo.ehviewer.ktbuilder.imageRequest
 import com.hippo.ehviewer.ui.tools.shouldCrop
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -120,38 +117,34 @@ fun EhThumbCard(
     key: GalleryInfo,
     modifier: Modifier = Modifier,
     constrainSize: Boolean = true,
-) = Card(modifier = modifier) {
-    SharedElementBox(key = "${key.gid}", shape = SquircleShape(12.dp)) {
-        var contentScale by remember(key) { mutableStateOf(ContentScale.Fit) }
-        val request = requestOf(key, constrainSize = constrainSize)
-        val painter = rememberAsyncImagePainter(
-            model = request,
-            onSuccess = {
-                if (it.result.image.shouldCrop) {
-                    contentScale = ContentScale.Crop
-                }
-            },
-        )
-        val state by painter.state.collectAsState()
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (state is AsyncImagePainter.State.Loading) {
-                val pulseAlpha = rememberSharedThumbPulseAlpha()
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { this.alpha = pulseAlpha.value }
-                        .background(MiuixTheme.colorScheme.surfaceContainer),
-                )
+) = SharedElementBox(key = "${key.gid}", shape = SquircleShape(12.dp), modifier = modifier) {
+    var contentScale by remember(key) { mutableStateOf(ContentScale.Fit) }
+    val request = requestOf(key, constrainSize = constrainSize)
+    val painter = rememberAsyncImagePainter(
+        model = request,
+        onSuccess = {
+            if (it.result.image.shouldCrop) {
+                contentScale = ContentScale.Crop
             }
-            Image(
-                painter = painter,
-                contentDescription = null,
-                modifier = Modifier.thenIf(state !is AsyncImagePainter.State.Success) {
-                    // Keep applying this when state is `Loading` to avoid cutting off the ripple
-                    clickable { if (state is AsyncImagePainter.State.Error) painter.restart() }
-                }.fillMaxSize(),
-                contentScale = contentScale,
-            )
-        }
-    }
+        },
+    )
+    val state by painter.state.collectAsState()
+    val placeholderColor = MiuixTheme.colorScheme.surfaceContainer
+    val pulseAlpha = if (state is AsyncImagePainter.State.Loading) rememberSharedThumbPulseAlpha() else null
+    Image(
+        painter = painter,
+        contentDescription = null,
+        modifier = Modifier
+            .fillMaxSize()
+            .thenIf(pulseAlpha != null) {
+                drawBehind {
+                    drawRect(placeholderColor, alpha = pulseAlpha!!.value)
+                }
+            }
+            .thenIf(state !is AsyncImagePainter.State.Success) {
+                // Keep applying this when state is `Loading` to avoid cutting off the ripple
+                clickable { if (state is AsyncImagePainter.State.Error) painter.restart() }
+            },
+        contentScale = contentScale,
+    )
 }

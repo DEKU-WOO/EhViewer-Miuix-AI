@@ -74,6 +74,7 @@ import com.ehviewer.core.ui.component.SquircleShape
 import com.ehviewer.core.ui.component.backdropBlur
 import com.ehviewer.core.ui.icons.EhIcons
 import com.ehviewer.core.ui.icons.filled.MenuBook
+import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.liquid.lens
 import com.ehviewer.core.ui.liquid.vibrancy
 import com.ehviewer.core.ui.theme.DreamyPurplePalette
@@ -428,7 +429,7 @@ private fun MorphingImageSearchContainer(
         Modifier
             .clip(shape)
             .drawBackdrop(
-                backdrop = backdrop,
+                backdrop = backdrop.guarded(),
                 shape = { shape },
                 effects = {
                     padding = maxOf(padding, 40.dp.toPx())

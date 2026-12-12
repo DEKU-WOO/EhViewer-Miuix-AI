@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.liquid.lens
 import com.ehviewer.core.ui.liquid.vibrancy
 import com.ehviewer.core.ui.theme.DreamyPurplePalette
@@ -205,7 +206,7 @@ fun LiquidGlassDialog(
 ) = GlassDialog(
     show = show,
     onDismissRequest = onDismissRequest,
-    backdrop = LocalBackdrop.current,
+    backdrop = LocalBackdrop.current?.guarded(),
     modifier = modifier,
     enableWindowDim = enableWindowDim,
     title = title,
@@ -252,7 +253,7 @@ fun LiquidGlassBottomSheet(
     GlassDialog(
         show = show,
         onDismissRequest = onDismissRequest,
-        backdrop = LocalBackdrop.current,
+        backdrop = LocalBackdrop.current?.guarded(),
         modifier = modifier
             .fillMaxWidth()
             .heightIn(max = maxSheetHeight),
@@ -282,7 +283,7 @@ fun LiquidGlassHintCapsule(
     val cornerRadius = 24.dp
     val capsuleShape = remember { RoundedCornerShape(cornerRadius) }
     val glassModifier = glassSurface(
-        backdrop = backdrop,
+        backdrop = backdrop?.guarded(),
         visuals = liquidGlassPopupVisuals(),
         cornerRadius = cornerRadius,
     )(capsuleShape)
@@ -329,7 +330,7 @@ fun LiquidGlassSnackbar(
     val cornerRadius = 24.dp
     val capsuleShape = remember { RoundedCornerShape(cornerRadius) }
     val glassModifier = glassSurface(
-        backdrop = backdrop,
+        backdrop = backdrop?.guarded(),
         visuals = liquidGlassPopupVisuals(),
         cornerRadius = cornerRadius,
     )(capsuleShape)
@@ -406,6 +407,12 @@ fun LiquidGlassSnackbar(
 
 val LocalBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
+/**
+ * 标记当前组合子树是否位于某个 `layerBackdrop` 录制源容器内部。
+ * 位于录制源内部时，禁止内层页面再创建第二层嵌套 `LayerBackdrop`，只保留单一层级单向采样结构。
+ */
+val LocalInsideBackdropRecorder = compositionLocalOf { false }
+
 fun Modifier.blurBackdropSource(backdrop: LayerBackdrop?): Modifier = if (backdrop != null) this.layerBackdrop(backdrop) else this
 
 fun Modifier.backdropBlur(
@@ -416,7 +423,7 @@ fun Modifier.backdropBlur(
     tintAlpha: Float = 0.96f,
 ): Modifier = if (backdrop != null) {
     this.drawBackdrop(
-        backdrop = backdrop,
+        backdrop = backdrop.guarded(),
         shape = { shape },
         effects = {
             blur(blurRadius.toPx(), blurRadius.toPx())
@@ -461,7 +468,7 @@ fun Modifier.liquidGlass(
     val lensAmountPx = remember(density) { with(density) { 20.dp.toPx() } }
     return if (backdrop != null && isRuntimeShaderSupported()) {
         this.drawBackdrop(
-            backdrop = backdrop,
+            backdrop = backdrop.guarded(),
             shape = { shape },
             effects = {
                 padding = maxOf(padding, edgePaddingPx)
@@ -542,7 +549,7 @@ fun LiquidGlass(
             }
             .clip(shape)
             .drawBackdrop(
-                backdrop = backdrop,
+                backdrop = backdrop.guarded(),
                 shape = { shape },
                 effects = {
                     padding = maxOf(padding, edgePaddingPx)

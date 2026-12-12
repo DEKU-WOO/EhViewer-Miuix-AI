@@ -36,8 +36,14 @@ class CombinedBackdrop(
         layerBlock: (GraphicsLayerScope.() -> Unit)?,
         downscaleFactor: Float,
     ) {
-        with(first) { drawBackdrop(density, coordinates, layerBlock, downscaleFactor) }
-        with(second) { drawBackdrop(density, coordinates, layerBlock, downscaleFactor) }
+        BackdropReentryGuard.withDrawing(first) {
+            with(first) { drawBackdrop(density, coordinates, layerBlock, downscaleFactor) }
+        }
+        if (second !== first) {
+            BackdropReentryGuard.withDrawing(second) {
+                with(second) { drawBackdrop(density, coordinates, layerBlock, downscaleFactor) }
+            }
+        }
     }
 }
 

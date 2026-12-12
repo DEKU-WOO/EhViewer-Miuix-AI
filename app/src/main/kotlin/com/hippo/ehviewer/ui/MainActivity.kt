@@ -86,6 +86,7 @@ import com.ehviewer.core.ui.component.IosLiquidGlassNavigationBar
 import com.ehviewer.core.ui.component.LabeledCheckbox
 import com.ehviewer.core.ui.component.LiquidGlassSnackbar
 import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
 import com.ehviewer.core.ui.component.LocalSideSheetState
 import com.ehviewer.core.ui.component.LocalTabGesturePosition
 import com.ehviewer.core.ui.component.MutableSideSheet
@@ -590,19 +591,26 @@ class MainActivity : AppCompatActivity() {
                                     .fillMaxSize()
                                     .blurBackdropSource(contentBackdrop),
                             ) {
-                                SharedTransitionLayout {
-                                    CompositionLocalProvider(LocalSharedTransitionScope provides this) {
-                                        val start = if (needSignIn) {
-                                            SignInScreenDestination
-                                        } else {
-                                            MainTabsScreenDestination
+                                // 切断自引用与多层嵌套录制：被 contentBackdrop 录制的子树内禁止再读取 contentBackdrop
+                                // 或再创建第二层嵌套 LayerBackdrop（只保留底层录制 -> 同级上层悬浮栏单向消费结构）。
+                                CompositionLocalProvider(
+                                    LocalBackdrop provides null,
+                                    LocalInsideBackdropRecorder provides (contentBackdrop != null),
+                                ) {
+                                    SharedTransitionLayout {
+                                        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+                                            val start = if (needSignIn) {
+                                                SignInScreenDestination
+                                            } else {
+                                                MainTabsScreenDestination
+                                            }
+                                            DestinationsNavHost(
+                                                navGraph = NavGraphs.root,
+                                                start = start,
+                                                defaultTransitions = rememberEhNavAnim(),
+                                                navController = navController,
+                                            )
                                         }
-                                        DestinationsNavHost(
-                                            navGraph = NavGraphs.root,
-                                            start = start,
-                                            defaultTransitions = rememberEhNavAnim(),
-                                            navController = navController,
-                                        )
                                     }
                                 }
                             }
