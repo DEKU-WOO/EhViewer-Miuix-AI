@@ -63,6 +63,8 @@ import com.ehviewer.core.i18n.R
 import com.ehviewer.core.model.BaseGalleryInfo
 import com.ehviewer.core.ui.component.LiquidGlassBottomSheet
 import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalBackdropDepth
+import com.ehviewer.core.ui.component.LocalPopupBackdrop
 import com.ehviewer.core.ui.component.blurBackdropSource
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.util.Await
@@ -283,7 +285,7 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isExiting: Bool
     val appTheme by Settings.theme.collectAsState()
     val appDarkTheme = resolveUseDarkTheme(appTheme, isSystemInDarkTheme())
     val focusRequester = remember { FocusRequester() }
-    CompositionLocalProvider(LocalBackdrop provides readerBackdrop) {
+    CompositionLocalProvider(LocalBackdrop provides readerBackdrop, LocalPopupBackdrop provides readerBackdrop) {
         Box(
             Modifier.keyEventHandler(
                 volumeKeysEnabled = { volumeKeysEnabled && !appbarVisible && !settingsSheetOpen },
@@ -320,7 +322,7 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isExiting: Bool
                         dialog { cont ->
                             fun dispose() = cont.resume(Unit)
                             EhTheme(useDarkTheme = appDarkTheme) {
-                                CompositionLocalProvider(LocalBackdrop provides readerBackdrop) {
+                                CompositionLocalProvider(LocalBackdrop provides readerBackdrop, LocalPopupBackdrop provides readerBackdrop) {
                                     LiquidGlassBottomSheet(
                                         show = true,
                                         onDismissRequest = { dispose() },
@@ -377,6 +379,11 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isExiting: Bool
                     } else {
                         WindowInsets.systemBars
                     }
+                    CompositionLocalProvider(
+                        LocalBackdrop provides null,
+                        LocalPopupBackdrop provides null,
+                        LocalBackdropDepth provides (LocalBackdropDepth.current + if (readerBackdrop != null) 1 else 0),
+                    ) {
                     GalleryPager(
                         type = readingMode,
                         pagerState = pagerState,
@@ -394,6 +401,7 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isExiting: Bool
                             }
                         }.fillMaxSize().windowInsetsPadding(insets),
                     )
+                    }
                 }
             }
             val brightness by Settings.customBrightness.collectAsState()
@@ -462,7 +470,7 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isExiting: Bool
                                     } else {
                                         winHeightDp * 0.52f
                                     }
-                                    CompositionLocalProvider(LocalBackdrop provides readerBackdrop) {
+                                    CompositionLocalProvider(LocalBackdrop provides readerBackdrop, LocalPopupBackdrop provides readerBackdrop) {
                                         LiquidGlassBottomSheet(
                                             show = true,
                                             onDismissRequest = { dispose() },

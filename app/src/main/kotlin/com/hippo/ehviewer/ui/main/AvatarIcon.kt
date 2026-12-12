@@ -25,6 +25,8 @@ import coil3.network.HttpException
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.ui.component.LocalBackdrop
 import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
+import com.ehviewer.core.ui.liquid.guarded
+import com.hippo.ehviewer.ui.screen.LocalSearchBarBackdrop
 import com.ehviewer.core.util.launch
 import com.ehviewer.core.util.launchIO
 import com.hippo.ehviewer.Settings
@@ -180,7 +182,7 @@ fun AvatarIcon() {
                 anchor = menuAnchor,
                 anchorContent = { AvatarContent() },
                 entries = listOf(menuEntry),
-                backdrop = LocalBackdrop.current,
+                backdrop = (LocalSearchBarBackdrop.current ?: LocalBackdrop.current)?.guarded(),
                 visuals = liquidGlassPopupVisuals(),
             )
         }

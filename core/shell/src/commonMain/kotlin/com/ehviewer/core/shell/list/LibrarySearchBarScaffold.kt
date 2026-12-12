@@ -61,7 +61,9 @@ import androidx.compose.ui.unit.dp
 import com.ehviewer.core.i18n.MR
 import com.ehviewer.core.ui.component.LiquidGlassSurface
 import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalBackdropDepth
 import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
+import com.ehviewer.core.ui.component.LocalPopupBackdrop
 import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.component.SquircleShape
 import com.ehviewer.core.ui.component.blurBackdropSource
@@ -233,6 +235,8 @@ fun LibrarySearchBarScaffold(
                     ) {
                         CompositionLocalProvider(
                             LocalBackdrop provides null,
+                            LocalPopupBackdrop provides null,
+                            LocalBackdropDepth provides (LocalBackdropDepth.current + if (backdrop != null) 1 else 0),
                             LocalInsideBackdropRecorder provides (LocalInsideBackdropRecorder.current || backdrop != null),
                         ) {
                             content(effectivePaddingValues)

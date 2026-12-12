@@ -95,7 +95,8 @@ fun BoxScope.GlassIconDropdownMenu(
         LocalWindowInfo.current.containerSize.height.toDp()
     }.takeIf { it > 0.dp } ?: 720.dp
 
-    val effectiveBackdrop = (backdrop ?: LocalPopupBackdrop.current)?.guarded()
+    // 仅消费调用方显式传入的同级单向 backdrop，禁止回退读取祖先 LocalPopupBackdrop（避免在根级录制源内部自引用崩溃）
+    val effectiveBackdrop = backdrop?.guarded()
     GlassTransformPopup(
         show = show,
         onDismissRequest = {

@@ -86,6 +86,7 @@ import com.ehviewer.core.ui.component.IosLiquidGlassNavigationBar
 import com.ehviewer.core.ui.component.LabeledCheckbox
 import com.ehviewer.core.ui.component.LiquidGlassSnackbar
 import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalBackdropDepth
 import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
 import com.ehviewer.core.ui.component.LocalPopupBackdrop
 import com.ehviewer.core.ui.component.LocalSideSheetState
@@ -515,6 +516,9 @@ class MainActivity : AppCompatActivity() {
             }
 
             val contentBackdrop = rememberBlurBackdrop()
+            // 仅在存在同级底部导航栏 / 平板悬浮坞的页面启用根级录制源；
+            // 进入阅读器、画廊详情等无底栏全屏页时自动释放，让页面自身作为唯一单层 Backdrop。
+            val activeContentBackdrop = contentBackdrop.takeIf { showBottomBar }
             val navBarBottomPadding = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
             val mainContentBottomPadding = BottomBarInsetsCalculator.calculateMainContentBottomPadding(
                 isPrimaryDestination = showBottomBar,
@@ -525,8 +529,8 @@ class MainActivity : AppCompatActivity() {
             val effectiveFabPadding = snackbarFabPadding.coerceAtLeast(bottomBarPadding)
 
             CompositionLocalProvider(
-                LocalBackdrop provides contentBackdrop,
-                LocalPopupBackdrop provides contentBackdrop,
+                LocalBackdrop provides activeContentBackdrop,
+                LocalPopupBackdrop provides activeContentBackdrop,
                 LocalSideSheetState provides sideSheetState,
                 LocalDrawerHandle provides drawerHandle,
                 LocalSnackBarHostState provides snackbarState,
@@ -591,13 +595,15 @@ class MainActivity : AppCompatActivity() {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .blurBackdropSource(contentBackdrop),
+                                    .blurBackdropSource(activeContentBackdrop),
                             ) {
-                                // 切断自引用与多层嵌套录制：被 contentBackdrop 录制的子树内禁止再读取 contentBackdrop
-                                // 或再创建第二层嵌套 LayerBackdrop（只保留底层录制 -> 同级上层悬浮栏单向消费结构）。
+                                // 严禁向被 activeContentBackdrop 录制的子树内部透传 activeContentBackdrop（含 LocalBackdrop 与 LocalPopupBackdrop），
+                                // 彻底切断任何页面内联组件或锚点菜单的自引用环路；同时传递深度=1，允许页面建立单层局部 DAG Backdrop。
                                 CompositionLocalProvider(
                                     LocalBackdrop provides null,
-                                    LocalInsideBackdropRecorder provides (contentBackdrop != null),
+                                    LocalPopupBackdrop provides null,
+                                    LocalBackdropDepth provides if (activeContentBackdrop != null) 1 else 0,
+                                    LocalInsideBackdropRecorder provides (activeContentBackdrop != null),
                                 ) {
                                     SharedTransitionLayout {
                                         CompositionLocalProvider(LocalSharedTransitionScope provides this) {

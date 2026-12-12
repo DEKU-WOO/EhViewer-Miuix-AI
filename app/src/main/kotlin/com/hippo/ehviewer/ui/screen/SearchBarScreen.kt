@@ -94,6 +94,7 @@ import com.ehviewer.core.ui.component.LiquidGlassCircleButtonSize
 import com.ehviewer.core.ui.component.LiquidGlassNavHighlight
 import com.ehviewer.core.ui.component.LiquidGlassSurface
 import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalBackdropDepth
 import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
 import com.ehviewer.core.ui.component.LocalPopupBackdrop
 import com.ehviewer.core.ui.liquid.guarded
@@ -495,6 +496,8 @@ fun SearchBarScreen(
                     ) {
                         CompositionLocalProvider(
                             LocalBackdrop provides null,
+                            LocalPopupBackdrop provides null,
+                            LocalBackdropDepth provides (LocalBackdropDepth.current + if (activeBackdrop != null) 1 else 0),
                             LocalInsideBackdropRecorder provides (LocalInsideBackdropRecorder.current || activeBackdrop != null),
                         ) {
                             content(effectivePaddingValues)
@@ -924,7 +927,7 @@ fun SearchBarScreen(
                 show = showImageSearchPopup && expanded,
                 onDismissRequest = { showImageSearchPopup = false },
                 anchor = imageSearchAnchor,
-                backdrop = (activeBackdrop ?: LocalPopupBackdrop.current)?.guarded(),
+                backdrop = activeBackdrop?.guarded(),
                 anchorContent = {
                     Icon(
                         imageVector = MiuixIcons.Image,
@@ -1102,12 +1105,12 @@ fun SearchBarCircleAction(
     enabled: Boolean = LocalSearchBarGlassEnabled.current,
     content: @Composable () -> Unit,
 ) {
-    val backdrop = LocalSearchBarBackdrop.current?.takeIf { enabled }
+    val backdrop = LocalSearchBarBackdrop.current?.takeIf { enabled }?.guarded()
     GlassIconButton(
         onClick = onClick,
         modifier = modifier,
         inheritTopBarMaterial = false,
-        backdrop = backdrop,
+        backdrop = backdrop?.guarded(),
         material = liquidGlassClearMaterial(),
         size = SearchBarActionSize,
         stroke = LiquidGlassNavHighlight,
@@ -1125,7 +1128,7 @@ private fun CollapsedCircleAction(
     GlassIconButton(
         onClick = onClick,
         inheritTopBarMaterial = false,
-        backdrop = backdrop,
+        backdrop = backdrop?.guarded(),
         material = liquidGlassClearMaterial(),
         size = SearchBarActionSize,
         stroke = LiquidGlassNavHighlight,

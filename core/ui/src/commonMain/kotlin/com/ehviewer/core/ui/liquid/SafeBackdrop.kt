@@ -24,6 +24,9 @@ internal expect fun backdropDrawingStack(): MutableList<Any>
  */
 object BackdropReentryGuard {
 
+    private const val MAX_RECORDING_DEPTH = 2
+    private const val MAX_TOTAL_DEPTH = 4
+
     fun isRecording(target: Any?): Boolean = containsIdentity(backdropRecordingStack(), target)
 
     fun isDrawing(target: Any?): Boolean = containsIdentity(backdropDrawingStack(), target)
@@ -38,7 +41,7 @@ object BackdropReentryGuard {
             return
         }
         val stack = backdropRecordingStack()
-        if (containsIdentity(stack, target)) return
+        if (containsIdentity(stack, target) || stack.size >= MAX_RECORDING_DEPTH) return
         stack.add(target)
         try {
             block()
@@ -55,9 +58,9 @@ object BackdropReentryGuard {
             return
         }
         if (isRecording(target)) return
-        if (isStrictRenderNodeRecursionPlatform() && isRecordingAny()) return
         val stack = backdropDrawingStack()
         if (containsIdentity(stack, target)) return
+        if (backdropRecordingStack().size + stack.size >= MAX_TOTAL_DEPTH) return
         stack.add(target)
         try {
             block()

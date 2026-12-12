@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -68,13 +69,21 @@ import com.ehviewer.core.model.BaseGalleryInfo
 import com.ehviewer.core.model.GalleryDetail
 import com.ehviewer.core.model.GalleryInfo
 import com.ehviewer.core.ui.component.BlurredBar
+import com.ehviewer.core.ui.component.DropdownEntry
+import com.ehviewer.core.ui.component.DropdownItem
 import com.ehviewer.core.ui.component.FadingMarqueeTitle
+import com.ehviewer.core.ui.component.GlassIconDropdownMenu
 import com.ehviewer.core.ui.component.LiquidGlassCircleButtonIconSize
 import com.ehviewer.core.ui.component.LiquidGlassCircleButtonSize
 import com.ehviewer.core.ui.component.LiquidGlassNavHighlight
+import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalBackdropDepth
+import com.ehviewer.core.ui.component.LocalPopupBackdrop
 import com.ehviewer.core.ui.component.blurBackdropSource
 import com.ehviewer.core.ui.component.liquidGlassClearMaterial
+import com.ehviewer.core.ui.component.liquidGlassPopupVisuals
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
+import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.util.launchInVM
 import com.ehviewer.core.ui.util.rememberInVM
 import com.ehviewer.core.ui.util.thenIf
@@ -99,7 +108,6 @@ import com.hippo.ehviewer.ui.main.rememberGalleryDetailTitleState
 import com.hippo.ehviewer.ui.navToReader
 import com.hippo.ehviewer.ui.openBrowser
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
-import com.hippo.ehviewer.ui.tools.awaitSelectAction
 import com.hippo.ehviewer.ui.tools.awaitSelectTags
 import com.hippo.ehviewer.util.awaitActivityResult
 import com.hippo.ehviewer.util.bgWork
@@ -124,6 +132,8 @@ import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.More
@@ -221,151 +231,198 @@ fun AnimatedVisibilityScope.GalleryDetailScreen(args: GalleryDetailScreenArgs, n
     val titleState = rememberGalleryDetailTitleState(gid, galleryInfo?.let { EhUtils.getSuitableTitle(it) }.orEmpty())
     val title = titleState.title
     val backdrop = rememberBlurBackdrop()
-    Scaffold(
-        topBar = {
-            BlurredBar(
-                backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-            ) {
-                GalleryDetailTopAppBar(
-                    title = title,
-                    titleClickable = titleState.translationEnabled,
-                    onTitleClick = titleState.onTranslateOrToggle,
-                    navigationIcon = {
-                        DetailTopBarCircleAction(
-                            backdrop = backdrop,
-                            onClick = { navigator.popBackStack() },
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Back,
-                                contentDescription = stringResource(id = R.string.desktop_a11y_back),
-                                modifier = Modifier.size(LiquidGlassCircleButtonIconSize),
-                            )
-                        }
-                    },
-                    scrollBehavior = scrollBehavior,
-                    color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
-                    actions = {
-                        DetailTopBarCircleAction(
-                            backdrop = backdrop,
-                            onClick = {
-                                launchIO {
-                                    awaitSelectAction {
-                                        onSelect(addTag) {
-                                            val detail = galleryInfo as? GalleryDetail ?: return@onSelect
-                                            if (detail.apiUid < 0) {
-                                                snackbar(signInFirst)
-                                            } else {
-                                                val tags = awaitSelectTags()
-                                                if (tags.isNotEmpty()) {
-                                                    val text = tags.fastJoinToString(",")
-                                                    detail.voteTag(text, 1)
-                                                }
-                                            }
-                                        }
-                                        onSelect(refresh) {
-                                            detailCache.remove(gid)
-                                            galleryInfo = galleryInfo?.findBaseInfo()
-                                            getDetailError = ""
-                                        }
-                                        onSelect(clearCache) {
-                                            val gd = galleryInfo as? GalleryDetail ?: return@onSelect
-                                            awaitConfirmationOrCancel(
-                                                confirmText = R.string.clear_all,
-                                                title = R.string.clear_image_cache,
-                                            ) {
-                                                Text(text = stringResource(id = R.string.clear_image_cache_confirm))
-                                            }
-                                            SpiderDen(gd).clearCache()
-                                            snackbar(cacheCleared)
-                                        }
-                                        onSelect(openInBrowser) {
-                                            openBrowser(galleryDetailUrl)
-                                        }
-                                        onSelect(exportArchive) {
-                                            val downloadInfo = DownloadManager.getDownloadInfo(gid)
-                                            val canExport = downloadInfo?.state == DownloadInfo.STATE_FINISH
-                                            if (!canExport) {
-                                                awaitConfirmationOrCancel(
-                                                    showCancelButton = false,
-                                                    text = { Text(text = stringResource(id = R.string.download_gallery_first)) },
-                                                )
-                                            } else {
-                                                val info = galleryInfo ?: return@onSelect
-                                                val uri = awaitActivityResult(
-                                                    CreateDocument("application/vnd.comicbook+zip"),
-                                                    EhUtils.getSuitableTitle(info) + ".cbz",
-                                                )
-                                                val dirname = downloadInfo.dirname
-                                                if (uri != null && dirname != null) {
-                                                    val file = uri.toOkioPath()
-                                                    val msg = runCatching {
-                                                        bgWork {
-                                                            withIOContext {
-                                                                SpiderDen(info, dirname).exportAsCbz(file)
-                                                            }
-                                                        }
-                                                        exportSuccess
-                                                    }.getOrElse {
-                                                        logcat(it)
-                                                        file.delete()
-                                                        exportFailed
-                                                    }
-                                                    snackbar(message = msg)
-                                                }
-                                            }
-                                        }
-                                    }()
+    val moreMenuAnchor = rememberGlassPopupAnchor()
+    var moreMenuShow by remember { mutableStateOf(false) }
+    val moreMenuEntries = listOf(
+        DropdownEntry(
+            items = listOf(
+                DropdownItem(
+                    text = addTag,
+                    onClick = {
+                        launchIO {
+                            val detail = galleryInfo as? GalleryDetail ?: return@launchIO
+                            if (detail.apiUid < 0) {
+                                snackbar(signInFirst)
+                            } else {
+                                val tags = awaitSelectTags()
+                                if (tags.isNotEmpty()) {
+                                    val text = tags.fastJoinToString(",")
+                                    detail.voteTag(text, 1)
                                 }
-                            },
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.More,
-                                contentDescription = stringResource(R.string.more_actions),
-                                modifier = Modifier.size(LiquidGlassCircleButtonIconSize),
-                            )
+                            }
                         }
                     },
-                )
-            }
-        },
-    ) { contentPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .blurBackdropSource(backdrop),
-        ) {
-            val gi = galleryInfo
-            if (gi != null) {
-                if (args is TokenArgs && args.page != 0) {
-                    val from = stringResource(id = R.string.read_from, args.page)
-                    val read = stringResource(id = R.string.read)
-                    launchInVM {
-                        val result = snackbar(from, read, true)
-                        if (result == SnackbarResult.ActionPerformed) {
-                            navToReader(gi.findBaseInfo(), args.page)
+                ),
+                DropdownItem(
+                    text = refresh,
+                    onClick = {
+                        detailCache.remove(gid)
+                        galleryInfo = galleryInfo?.findBaseInfo()
+                        getDetailError = ""
+                    },
+                ),
+                DropdownItem(
+                    text = clearCache,
+                    onClick = {
+                        launchIO {
+                            val gd = galleryInfo as? GalleryDetail ?: return@launchIO
+                            awaitConfirmationOrCancel(
+                                confirmText = R.string.clear_all,
+                                title = R.string.clear_image_cache,
+                            ) {
+                                Text(text = stringResource(id = R.string.clear_image_cache_confirm))
+                            }
+                            SpiderDen(gd).clearCache()
+                            snackbar(cacheCleared)
+                        }
+                    },
+                ),
+                DropdownItem(
+                    text = openInBrowser,
+                    onClick = { openBrowser(galleryDetailUrl) },
+                ),
+                DropdownItem(
+                    text = exportArchive,
+                    onClick = {
+                        launchIO {
+                            val downloadInfo = DownloadManager.getDownloadInfo(gid)
+                            val canExport = downloadInfo?.state == DownloadInfo.STATE_FINISH
+                            if (!canExport) {
+                                awaitConfirmationOrCancel(
+                                    showCancelButton = false,
+                                    text = { Text(text = stringResource(id = R.string.download_gallery_first)) },
+                                )
+                            } else {
+                                val info = galleryInfo ?: return@launchIO
+                                val uri = awaitActivityResult(
+                                    CreateDocument("application/vnd.comicbook+zip"),
+                                    EhUtils.getSuitableTitle(info) + ".cbz",
+                                )
+                                val dirname = downloadInfo.dirname
+                                if (uri != null && dirname != null) {
+                                    val file = uri.toOkioPath()
+                                    val msg = runCatching {
+                                        bgWork {
+                                            withIOContext {
+                                                SpiderDen(info, dirname).exportAsCbz(file)
+                                            }
+                                        }
+                                        exportSuccess
+                                    }.getOrElse {
+                                        logcat(it)
+                                        file.delete()
+                                        exportFailed
+                                    }
+                                    snackbar(message = msg)
+                                }
+                            }
+                        }
+                    },
+                ),
+            ),
+        ),
+    )
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                BlurredBar(
+                    backdrop = backdrop,
+                    scrollBehavior = scrollBehavior,
+                ) {
+                    GalleryDetailTopAppBar(
+                        title = title,
+                        titleClickable = titleState.translationEnabled,
+                        onTitleClick = titleState.onTranslateOrToggle,
+                        navigationIcon = {
+                            DetailTopBarCircleAction(
+                                backdrop = backdrop,
+                                onClick = { navigator.popBackStack() },
+                            ) {
+                                Icon(
+                                    imageVector = MiuixIcons.Back,
+                                    contentDescription = stringResource(id = R.string.desktop_a11y_back),
+                                    modifier = Modifier.size(LiquidGlassCircleButtonIconSize),
+                                )
+                            }
+                        },
+                        scrollBehavior = scrollBehavior,
+                        color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
+                        actions = {
+                            DetailTopBarCircleAction(
+                                backdrop = backdrop,
+                                onClick = { moreMenuShow = true },
+                                modifier = Modifier.glassPopupAnchor(moreMenuAnchor),
+                            ) {
+                                Icon(
+                                    imageVector = MiuixIcons.More,
+                                    contentDescription = stringResource(R.string.more_actions),
+                                    modifier = Modifier.size(LiquidGlassCircleButtonIconSize),
+                                )
+                            }
+                        },
+                    )
+                }
+            },
+        ) { contentPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .blurBackdropSource(backdrop),
+            ) {
+                CompositionLocalProvider(
+                    LocalBackdrop provides null,
+                    LocalPopupBackdrop provides null,
+                    LocalBackdropDepth provides (LocalBackdropDepth.current + if (backdrop != null) 1 else 0),
+                ) {
+                    val gi = galleryInfo
+                    if (gi != null) {
+                        if (args is TokenArgs && args.page != 0) {
+                            val from = stringResource(id = R.string.read_from, args.page)
+                            val read = stringResource(id = R.string.read)
+                            launchInVM {
+                                val result = snackbar(from, read, true)
+                                if (result == SnackbarResult.ActionPerformed) {
+                                    navToReader(gi.findBaseInfo(), args.page)
+                                }
+                            }
+                        }
+                        GalleryDetailContent(
+                            galleryInfo = gi,
+                            contentPadding = contentPadding,
+                            getDetailError = getDetailError,
+                            onRetry = { getDetailError = "" },
+                            voteTag = voteTag,
+                            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+                        )
+                    } else if (getDetailError.isNotBlank()) {
+                        GalleryDetailErrorTip(error = getDetailError, onClick = { getDetailError = "" })
+                    } else {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            InfiniteProgressIndicator()
                         }
                     }
                 }
-                GalleryDetailContent(
-                    galleryInfo = gi,
-                    contentPadding = contentPadding,
-                    getDetailError = getDetailError,
-                    onRetry = { getDetailError = "" },
-                    voteTag = voteTag,
-                    modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-                )
-            } else if (getDetailError.isNotBlank()) {
-                GalleryDetailErrorTip(error = getDetailError, onClick = { getDetailError = "" })
-            } else {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    InfiniteProgressIndicator()
-                }
             }
         }
+        // 手机端与平板端统一：在右上角更多圆钮正下方弹出紧贴锚点的液态玻璃下拉菜单
+        GlassIconDropdownMenu(
+            show = moreMenuShow,
+            onDismissRequest = { moreMenuShow = false },
+            anchor = moreMenuAnchor,
+            anchorContent = {
+                Icon(
+                    imageVector = MiuixIcons.More,
+                    contentDescription = stringResource(R.string.more_actions),
+                    modifier = Modifier.size(LiquidGlassCircleButtonIconSize),
+                )
+            },
+            entries = moreMenuEntries,
+            backdrop = backdrop,
+            visuals = liquidGlassPopupVisuals(),
+        )
     }
 }
 
@@ -402,7 +459,7 @@ private fun DetailTopBarCircleAction(
         onClick = onClick,
         modifier = modifier,
         inheritTopBarMaterial = false,
-        backdrop = backdrop,
+        backdrop = backdrop?.guarded(),
         material = liquidGlassClearMaterial(),
         size = LiquidGlassCircleButtonSize,
         stroke = LiquidGlassNavHighlight,

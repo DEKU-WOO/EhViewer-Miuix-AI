@@ -27,7 +27,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.ehviewer.core.ui.component.IosLiquidGlassNavigationBar
 import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalBackdropDepth
 import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
+import com.ehviewer.core.ui.component.LocalPopupBackdrop
 import com.ehviewer.core.ui.component.blurBackdropSource
 import com.ehviewer.core.ui.util.BottomBarInsetsCalculator
 import com.ehviewer.core.ui.util.LocalBottomBarContentPadding
@@ -103,6 +105,8 @@ fun AppShell(
                 ) {
                     CompositionLocalProvider(
                         LocalBackdrop provides null,
+                        LocalPopupBackdrop provides null,
+                        LocalBackdropDepth provides (LocalBackdropDepth.current + if (backdrop != null) 1 else 0),
                         LocalInsideBackdropRecorder provides (LocalInsideBackdropRecorder.current || backdrop != null),
                     ) {
                         content()

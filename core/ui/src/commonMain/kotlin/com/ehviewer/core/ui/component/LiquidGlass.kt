@@ -134,26 +134,28 @@ val LiquidGlassOverlayHighlight = EdgeStroke(
 val LiquidGlassOverlayHighlightDark = EdgeStroke(
     width = 1.1.dp,
     bevel = 1.5.dp,
-    color = Color(0xFFE6D6FF).copy(alpha = 0.18f),
-    primary = EdgeLightSource(0.25f, 0.3f, -0.5f, intensity = 1.05f),
-    secondary = EdgeLightSource(0.8f, 0.85f, -0.5f, intensity = 0.46f),
+    color = Color(0xFFE6D6FF).copy(alpha = 0.11f),
+    primary = EdgeLightSource(0.25f, 0.3f, -0.5f, intensity = 0.65f),
+    secondary = EdgeLightSource(0.8f, 0.85f, -0.5f, intensity = 0.28f),
     peak = EdgePeak.Dual,
 )
+
+private val DarkOverlayGlassBase = Color(0xFF16101C)
 
 /**
  * 弹窗/菜单统一的高通透玻璃材质。
  *
- * 直接构造单层通透材质：18.dp 背景模糊 + 深色暮紫基底 #251A38 (0.26f) / 浅色纯白 (0.22f) 清透底色，
- * 配合斜向双峰高光描边，确保弹窗与设置页下拉菜单柔和透出背后文字与画廊封面光影。
+ * 直接构造单层通透材质：18.dp 背景模糊 + 深色暗紫玻璃基底 #16101C (0.48f) / 浅色纯白 (0.22f)，
+ * 配合柔和斜向双峰高光描边，确保弹窗、设置页下拉菜单与阅读设置内下拉菜单既保留清透暗色玻璃质感，又保证文字清晰易读。
  */
 @Composable
 fun liquidGlassOverlayMaterial(dialog: Boolean = false): GlassMaterial {
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    val tint = if (isDark) DreamyPurplePalette.DarkGlassBase else Color.White
+    val tint = if (isDark) DarkOverlayGlassBase else Color.White
     return GlassMaterial(
         blurRadius = 18.dp,
         first = GlassColorLayer(
-            color = tint.copy(alpha = if (isDark) 0.26f else 0.22f),
+            color = tint.copy(alpha = if (isDark) 0.48f else 0.22f),
             mode = GlassColorBlendMode.SrcOver,
         ),
     )
@@ -408,14 +410,18 @@ fun LiquidGlassSnackbar(
 val LocalBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
 /**
- * 专供渲染在独立 `Popup` / `Dialog` 窗口根节点下的弹层组件（如 `GlassDropdownPreference`、`GlassDialog`）
- * 消费的顶层模糊源。独立窗口不在主窗口 `layerBackdrop` 录制子树内，因此单向采样不会构成 `SkiaDisplayList` 递归环路。
+ * 专供渲染在同级浮层或独立 `Popup` / `Dialog` 窗口节点下的弹层组件（如 `GlassDropdownPreference`、`GlassDialog`）
+ * 消费的单向模糊源。绝不向录制源内部子树透传父级 `Backdrop`，杜绝自引用环路。
  */
-val LocalPopupBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+val LocalPopupBackdrop = compositionLocalOf<Backdrop?> { null }
 
 /**
- * 标记当前组合子树是否位于某个 `layerBackdrop` 录制源容器内部。
- * 位于录制源内部时，禁止内层页面再创建第二层嵌套 `LayerBackdrop`，只保留单一层级单向采样结构。
+ * 当前组合子树所处的 `layerBackdrop` 录制源嵌套深度（0 = 顶层，1 = 位于根级底栏录制源内，>=2 禁止再嵌套录制）。
+ */
+val LocalBackdropDepth = compositionLocalOf { 0 }
+
+/**
+ * 标记当前组合子树是否位于某个 `layerBackdrop` 录制源容器内部（保留兼容）。
  */
 val LocalInsideBackdropRecorder = compositionLocalOf { false }
 

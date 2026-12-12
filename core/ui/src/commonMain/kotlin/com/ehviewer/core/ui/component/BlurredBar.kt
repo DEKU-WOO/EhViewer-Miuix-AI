@@ -43,7 +43,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  */
 @Composable
 fun rememberBlurBackdrop(enableBlur: Boolean = true): LayerBackdrop? {
-    if (!enableBlur || !isRuntimeShaderSupported() || LocalInsideBackdropRecorder.current) return null
+    if (!enableBlur || !isRuntimeShaderSupported() || LocalBackdropDepth.current >= 2) return null
     val surfaceColor = MiuixTheme.colorScheme.surface
     val selfRef = remember { arrayOfNulls<LayerBackdrop>(1) }
     val backdrop = rememberLayerBackdrop {

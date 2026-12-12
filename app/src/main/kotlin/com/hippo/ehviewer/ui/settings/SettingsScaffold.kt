@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -19,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.ui.component.BlurredBar
 import com.ehviewer.core.ui.component.LiquidGlassCircleButton
+import com.ehviewer.core.ui.component.LocalPopupBackdrop
+import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.util.LocalWindowLayout
 import com.hippo.ehviewer.ui.tablet.TabletDockHorizontalMargin
 import com.hippo.ehviewer.ui.tablet.TabletDockWidth
@@ -79,6 +82,7 @@ internal fun SettingsPageScaffold(
     val isTablet = LocalWindowLayout.current.isTabletLayout
     val topBarColor = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface
 
+    CompositionLocalProvider(LocalPopupBackdrop provides backdrop) {
     if (!isTablet) {
         Scaffold(
             modifier = modifier.fillMaxSize(),
@@ -144,7 +148,7 @@ internal fun SettingsPageScaffold(
             if (showBackButton && onBack != null) {
                 LiquidGlassCircleButton(
                     onClick = onBack,
-                    backdrop = backdrop,
+                    backdrop = backdrop?.guarded(),
                     size = TabletDockWidth,
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -160,5 +164,6 @@ internal fun SettingsPageScaffold(
                 }
             }
         }
+    }
     }
 }
