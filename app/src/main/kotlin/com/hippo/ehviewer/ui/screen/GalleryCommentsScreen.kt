@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -38,6 +40,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -78,10 +81,18 @@ import com.ehviewer.core.i18n.R
 import com.ehviewer.core.model.GalleryComment
 import com.ehviewer.core.model.GalleryDetail
 import com.ehviewer.core.ui.component.BlurredBar
+import com.ehviewer.core.ui.component.LiquidGlassCircleButtonIconSize
+import com.ehviewer.core.ui.component.LiquidGlassCircleButtonSize
+import com.ehviewer.core.ui.component.LiquidGlassNavHighlight
+import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalPopupBackdrop
+import com.ehviewer.core.ui.component.LocalRecordingBackdrops
 import com.ehviewer.core.ui.component.blurBackdropSource
+import com.ehviewer.core.ui.component.liquidGlassClearMaterial
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
+import com.ehviewer.core.ui.liquid.guarded
+import com.ehviewer.core.ui.util.LocalWindowLayout
 import com.ehviewer.core.ui.util.animateFloatMergePredictiveBackAsState
-import com.ehviewer.core.ui.util.readableWidth
 import com.ehviewer.core.ui.util.snackBarPadding
 import com.ehviewer.core.ui.util.thenIf
 import com.ehviewer.core.util.isAtLeastP
@@ -98,8 +109,8 @@ import com.hippo.ehviewer.collectAsState
 import com.hippo.ehviewer.ui.Screen
 import com.hippo.ehviewer.ui.jumpToReaderByPage
 import com.hippo.ehviewer.ui.main.GalleryCommentCard
-import com.hippo.ehviewer.ui.main.NavigationIcon
 import com.hippo.ehviewer.ui.openBrowser
+import com.hippo.ehviewer.ui.tablet.isTabletLayout
 import com.hippo.ehviewer.ui.tools.addBBCodeTextContextMenuItems
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
 import com.hippo.ehviewer.ui.tools.awaitSelectAction
@@ -131,7 +142,10 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Reply
 import top.yukonga.miuix.kmp.icon.extended.Send
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -206,6 +220,33 @@ fun resolveGalleryCommentsState(
 }
 
 private val MinimumContentPaddingEditText = 88.dp
+private val TabletCommentsMaxWidth = 640.dp
+private val CommentsHorizontalMargin = 12.dp
+private val CommentsTopBarDefaultTitlePadding = 26.dp
+
+/** 与画廊详情页左上角返回钮 100% 同款的独立正圆形液态玻璃高光返回按钮。 */
+@Composable
+private fun CommentsGlassBackButton(
+    backdrop: Backdrop?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    GlassIconButton(
+        onClick = onClick,
+        modifier = modifier,
+        inheritTopBarMaterial = false,
+        backdrop = backdrop?.guarded(),
+        material = liquidGlassClearMaterial(),
+        size = LiquidGlassCircleButtonSize,
+        stroke = LiquidGlassNavHighlight,
+    ) {
+        Icon(
+            imageVector = MiuixIcons.Back,
+            contentDescription = stringResource(id = R.string.desktop_a11y_back),
+            modifier = Modifier.size(LiquidGlassCircleButtonIconSize),
+        )
+    }
+}
 
 @Destination<RootGraph>
 @Composable
@@ -246,48 +287,69 @@ fun AnimatedVisibilityScope.GalleryCommentsScreen(
 
     val galleryDetail = (commentsState as? GalleryCommentsState.Ready)?.galleryDetail ?: recoveredDetail
 
+    val isTablet = LocalWindowLayout.current.isTabletLayout
     if (galleryDetail == null) {
-        Scaffold(
-            topBar = {
-                BlurredBar(
-                    backdrop = backdrop,
-                ) {
-                    TopAppBar(
-                        title = stringResource(id = R.string.gallery_comments),
-                        navigationIcon = { NavigationIcon() },
-                        color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
-                    )
-                }
-            },
-        ) { paddingValues ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MiuixTheme.colorScheme.surface)
-                    .blurBackdropSource(backdrop)
-                    .padding(paddingValues),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (commentsState is GalleryCommentsState.NeedsFetch && fetchError == null) {
-                    InfiniteProgressIndicator()
-                } else {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = fetchError ?: stringResource(id = R.string.error_something_wrong_happened),
-                            style = MiuixTheme.textStyles.body1,
-                            textAlign = TextAlign.Center,
+        Box(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
+                topBar = {
+                    BlurredBar(
+                        backdrop = backdrop,
+                    ) {
+                        TopAppBar(
+                            title = stringResource(id = R.string.gallery_comments),
+                            navigationIcon = {
+                                if (!isTablet) {
+                                    CommentsGlassBackButton(
+                                        backdrop = backdrop,
+                                        onClick = { navigator.popBackStack() },
+                                        modifier = Modifier.padding(start = 16.dp),
+                                    )
+                                }
+                            },
+                            color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
                         )
-                        if (commentsState is GalleryCommentsState.NeedsFetch) {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Button(
-                                onClick = { fetchAttempt++ },
-                                colors = ButtonDefaults.buttonColorsPrimary(),
-                            ) {
-                                Text(text = stringResource(id = R.string.action_retry))
+                    }
+                },
+            ) { paddingValues ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MiuixTheme.colorScheme.surface)
+                        .blurBackdropSource(backdrop)
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (commentsState is GalleryCommentsState.NeedsFetch && fetchError == null) {
+                        InfiniteProgressIndicator()
+                    } else {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = fetchError ?: stringResource(id = R.string.error_something_wrong_happened),
+                                style = MiuixTheme.textStyles.body1,
+                                textAlign = TextAlign.Center,
+                            )
+                            if (commentsState is GalleryCommentsState.NeedsFetch) {
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Button(
+                                    onClick = { fetchAttempt++ },
+                                    colors = ButtonDefaults.buttonColorsPrimary(),
+                                ) {
+                                    Text(text = stringResource(id = R.string.action_retry))
+                                }
                             }
                         }
                     }
                 }
+            }
+            if (isTablet) {
+                CommentsGlassBackButton(
+                    backdrop = backdrop,
+                    onClick = { navigator.popBackStack() },
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .statusBarsPadding()
+                        .padding(start = 16.dp, top = 6.dp),
+                )
             }
         }
     } else {
@@ -395,21 +457,47 @@ fun AnimatedVisibilityScope.GalleryCommentsScreen(
             }
         }
         val hasSignedIn by Settings.hasSignedIn.collectAsState()
-        Scaffold(
-            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-            topBar = {
-                BlurredBar(
-                    backdrop = backdrop,
-                    scrollBehavior = scrollBehavior,
-                ) {
-                    TopAppBar(
-                        title = stringResource(id = R.string.gallery_comments),
-                        navigationIcon = { NavigationIcon() },
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            // 大屏横竖屏共用同一收窄最大宽度并严格左右对称居中；两侧空白区域直接由全宽 LazyColumn 承接上下滑动手势
+            val tabletSidePadding = if (isTablet) {
+                ((maxWidth - TabletCommentsMaxWidth) / 2f).coerceAtLeast(16.dp)
+            } else {
+                0.dp
+            }
+            val titleBarHorizontalInset = if (isTablet) {
+                (tabletSidePadding + CommentsHorizontalMargin - CommentsTopBarDefaultTitlePadding).coerceAtLeast(0.dp)
+            } else {
+                0.dp
+            }
+            Scaffold(
+                modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+                topBar = {
+                    BlurredBar(
+                        backdrop = backdrop,
                         scrollBehavior = scrollBehavior,
-                        color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
-                    )
-                }
-            },
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = titleBarHorizontalInset),
+                        ) {
+                            TopAppBar(
+                                title = stringResource(id = R.string.gallery_comments),
+                                navigationIcon = {
+                                    if (!isTablet) {
+                                        CommentsGlassBackButton(
+                                            backdrop = backdrop,
+                                            onClick = { navigator.popBackStack() },
+                                            modifier = Modifier.padding(start = 16.dp),
+                                        )
+                                    }
+                                },
+                                scrollBehavior = scrollBehavior,
+                                color = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
+                            )
+                        }
+                    }
+                },
             floatingActionButton = {
                 if (hasSignedIn && !commenting) {
                     FloatingActionButton(
@@ -449,7 +537,13 @@ fun AnimatedVisibilityScope.GalleryCommentsScreen(
                         .fillMaxSize()
                         .background(MiuixTheme.colorScheme.surface)
                         .blurBackdropSource(backdrop),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
+                    CompositionLocalProvider(
+                        LocalBackdrop provides null,
+                        LocalPopupBackdrop provides null,
+                        LocalRecordingBackdrops provides (LocalRecordingBackdrops.current + listOfNotNull(backdrop)),
+                    ) {
                     val additionalPadding = if (commenting) {
                         editTextMeasured
                     } else {
@@ -466,14 +560,15 @@ fun AnimatedVisibilityScope.GalleryCommentsScreen(
                     val voteFailed = stringResource(R.string.vote_failed)
                     val layoutDirection = LocalLayoutDirection.current
                     val lazyListState = rememberLazyListState()
+                    val horizontalContentPadding = if (isTablet) tabletSidePadding + CommentsHorizontalMargin else CommentsHorizontalMargin
                     LazyColumn(
-                        modifier = Modifier.readableWidth().fillMaxSize().padding(horizontal = 12.dp),
+                        modifier = Modifier.fillMaxSize(),
                         state = lazyListState,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(
                             top = 8.dp,
-                            start = paddingValues.calculateStartPadding(layoutDirection),
-                            end = paddingValues.calculateEndPadding(layoutDirection),
+                            start = paddingValues.calculateStartPadding(layoutDirection) + horizontalContentPadding,
+                            end = paddingValues.calculateEndPadding(layoutDirection) + horizontalContentPadding,
                             bottom = paddingValues.calculateBottomPadding() + additionalPadding,
                         ),
                     ) {
@@ -647,7 +742,19 @@ fun AnimatedVisibilityScope.GalleryCommentsScreen(
                             }
                         }
                     }
+                    }
                 }
+            }
+            }
+            if (isTablet) {
+                CommentsGlassBackButton(
+                    backdrop = backdrop,
+                    onClick = { navigator.popBackStack() },
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .statusBarsPadding()
+                        .padding(start = 16.dp, top = 6.dp),
+                )
             }
         }
     }

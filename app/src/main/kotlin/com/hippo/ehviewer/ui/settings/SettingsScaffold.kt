@@ -19,19 +19,21 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.ui.component.BlurredBar
-import com.ehviewer.core.ui.component.LiquidGlassCircleButton
+import com.ehviewer.core.ui.component.LiquidGlassCircleButtonIconSize
+import com.ehviewer.core.ui.component.LiquidGlassCircleButtonSize
+import com.ehviewer.core.ui.component.LiquidGlassNavHighlight
 import com.ehviewer.core.ui.component.LocalPopupBackdrop
+import com.ehviewer.core.ui.component.liquidGlassClearMaterial
 import com.ehviewer.core.ui.liquid.guarded
 import com.ehviewer.core.ui.util.LocalWindowLayout
 import com.hippo.ehviewer.ui.tablet.TabletDockHorizontalMargin
-import com.hippo.ehviewer.ui.tablet.TabletDockWidth
 import com.hippo.ehviewer.ui.tablet.isTabletLayout
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -95,10 +97,20 @@ internal fun SettingsPageScaffold(
                         title = title,
                         navigationIcon = {
                             if (showBackButton && onBack != null) {
-                                IconButton(onClick = onBack) {
+                                // 手机端二级设置页：与画廊详情页完全同款的独立正圆形液态玻璃返回钮
+                                GlassIconButton(
+                                    onClick = onBack,
+                                    modifier = Modifier.padding(start = 16.dp),
+                                    inheritTopBarMaterial = false,
+                                    backdrop = backdrop?.guarded(),
+                                    material = liquidGlassClearMaterial(),
+                                    size = LiquidGlassCircleButtonSize,
+                                    stroke = LiquidGlassNavHighlight,
+                                ) {
                                     Icon(
                                         imageVector = MiuixIcons.Back,
                                         contentDescription = stringResource(id = R.string.desktop_a11y_back),
+                                        modifier = Modifier.size(LiquidGlassCircleButtonIconSize),
                                     )
                                 }
                             }
@@ -143,23 +155,25 @@ internal fun SettingsPageScaffold(
                 content = content,
             )
 
-            // 平板二级设置页独立左上角清透圆形玻璃返回按钮：左侧安全边距 16.dp、宽 54.dp，
-            // 与下方左侧三段式竖向导航胶囊垂直居中对齐
+            // 平板设置二级页独立左上角清透圆形玻璃返回按钮：
+            // 保持左边缘安全间距 TabletDockHorizontalMargin 不变（左对齐向内收缩），尺寸统一为画廊详情页同款标准小圆钮
             if (showBackButton && onBack != null) {
-                LiquidGlassCircleButton(
+                GlassIconButton(
                     onClick = onBack,
-                    backdrop = backdrop?.guarded(),
-                    size = TabletDockWidth,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .statusBarsPadding()
                         .padding(start = TabletDockHorizontalMargin, top = 6.dp),
+                    inheritTopBarMaterial = false,
+                    backdrop = backdrop?.guarded(),
+                    material = liquidGlassClearMaterial(),
+                    size = LiquidGlassCircleButtonSize,
+                    stroke = LiquidGlassNavHighlight,
                 ) {
                     Icon(
                         imageVector = MiuixIcons.Back,
                         contentDescription = stringResource(id = R.string.desktop_a11y_back),
-                        tint = MiuixTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(LiquidGlassCircleButtonIconSize),
                     )
                 }
             }
