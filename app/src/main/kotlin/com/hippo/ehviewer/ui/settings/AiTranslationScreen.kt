@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,6 +40,11 @@ import androidx.compose.ui.unit.dp
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.ui.component.BlurredBar
 import com.ehviewer.core.ui.component.LiquidGlassDialog
+import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalBackdropDepth
+import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
+import com.ehviewer.core.ui.component.LocalPopupBackdrop
+import com.ehviewer.core.ui.component.LocalRecordingBackdrops
 import com.ehviewer.core.ui.component.blurBackdropSource
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.util.launch
@@ -317,6 +323,13 @@ fun AnimatedVisibilityScope.AiTranslationScreen(navigator: DestinationsNavigator
                 .blurBackdropSource(backdrop),
             contentAlignment = Alignment.TopCenter,
         ) {
+            CompositionLocalProvider(
+                LocalBackdrop provides null,
+                LocalPopupBackdrop provides null,
+                LocalRecordingBackdrops provides (LocalRecordingBackdrops.current + listOfNotNull(backdrop)),
+                LocalBackdropDepth provides (LocalBackdropDepth.current + if (backdrop != null) 1 else 0),
+                LocalInsideBackdropRecorder provides (LocalInsideBackdropRecorder.current || backdrop != null),
+            ) {
             SettingsScrollColumn(
                 scrollBehavior = scrollBehavior,
                 contentPadding = paddingValues,
@@ -494,6 +507,7 @@ fun AnimatedVisibilityScope.AiTranslationScreen(navigator: DestinationsNavigator
                         onClick = { clearTranslationCache() },
                     )
                 }
+            }
             }
         }
     }

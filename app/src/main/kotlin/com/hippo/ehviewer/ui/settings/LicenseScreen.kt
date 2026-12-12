@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +24,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.ui.component.BlurredBar
+import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalBackdropDepth
+import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
+import com.ehviewer.core.ui.component.LocalPopupBackdrop
+import com.ehviewer.core.ui.component.LocalRecordingBackdrops
 import com.ehviewer.core.ui.component.blurBackdropSource
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.util.readableWidth
@@ -63,6 +69,13 @@ fun AnimatedVisibilityScope.LicenseScreen(navigator: DestinationsNavigator) = Sc
                 .background(MiuixTheme.colorScheme.surface)
                 .blurBackdropSource(backdrop),
         ) {
+            CompositionLocalProvider(
+                LocalBackdrop provides null,
+                LocalPopupBackdrop provides null,
+                LocalRecordingBackdrops provides (LocalRecordingBackdrops.current + listOfNotNull(backdrop)),
+                LocalBackdropDepth provides (LocalBackdropDepth.current + if (backdrop != null) 1 else 0),
+                LocalInsideBackdropRecorder provides (LocalInsideBackdropRecorder.current || backdrop != null),
+            ) {
             val libraries by produceLibraries(com.hippo.ehviewer.R.raw.aboutlibraries)
             val currentLibraries = libraries
             if (currentLibraries == null) {
@@ -143,6 +156,7 @@ fun AnimatedVisibilityScope.LicenseScreen(navigator: DestinationsNavigator) = Sc
                         }
                     }
                 }
+            }
             }
         }
     }

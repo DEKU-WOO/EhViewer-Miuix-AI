@@ -57,10 +57,11 @@ object BackdropReentryGuard {
             block()
             return
         }
-        // 仅当目标 Backdrop 正在录制中时拦截（自引用环路），放行多个同级消费者并发读取同一已录制完成的 Backdrop
+        // 拦截同一 Backdrop 实例在录制或绘制期间的重入（防止 RenderNode 自引用环路），
+        // 同时放行多个独立消费方按顺序单向读取同一个已录制完成的 Backdrop。
         if (isRecording(target)) return
         val stack = backdropDrawingStack()
-        if (backdropRecordingStack().size + stack.size >= MAX_TOTAL_DEPTH) return
+        if (containsIdentity(stack, target) || backdropRecordingStack().size + stack.size >= MAX_TOTAL_DEPTH) return
         stack.add(target)
         try {
             block()

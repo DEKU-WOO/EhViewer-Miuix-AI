@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -15,6 +16,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.ui.component.BlurredBar
+import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalBackdropDepth
+import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
+import com.ehviewer.core.ui.component.LocalPopupBackdrop
+import com.ehviewer.core.ui.component.LocalRecordingBackdrops
 import com.ehviewer.core.ui.component.blurBackdropSource
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.icons.EhIcons
@@ -77,6 +83,13 @@ fun SettingsTabContent(
             scrollState = session.scrollState,
             modifier = Modifier.blurBackdropSource(backdrop),
         ) {
+            CompositionLocalProvider(
+                LocalBackdrop provides null,
+                LocalPopupBackdrop provides null,
+                LocalRecordingBackdrops provides (LocalRecordingBackdrops.current + listOfNotNull(backdrop)),
+                LocalBackdropDepth provides (LocalBackdropDepth.current + if (backdrop != null) 1 else 0),
+                LocalInsideBackdropRecorder provides (LocalInsideBackdropRecorder.current || backdrop != null),
+            ) {
             // 与二级页面首个分组标题保持一致的大标题 → 首张卡片间距
             Spacer(Modifier.height(SettingsContentTopGap))
             Card(
@@ -132,6 +145,7 @@ fun SettingsTabContent(
                     childRoute = AboutScreenDestination,
                     navigator = navigator,
                 )
+            }
             }
         }
     }

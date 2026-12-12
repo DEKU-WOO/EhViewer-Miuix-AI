@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +48,11 @@ import com.ehviewer.core.i18n.R
 import com.ehviewer.core.model.BaseGalleryInfo
 import com.ehviewer.core.model.GalleryInfo
 import com.ehviewer.core.ui.component.BlurredBar
+import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalBackdropDepth
+import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
+import com.ehviewer.core.ui.component.LocalPopupBackdrop
+import com.ehviewer.core.ui.component.LocalRecordingBackdrops
 import com.ehviewer.core.ui.component.blurBackdropSource
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.util.readableWidth
@@ -133,6 +139,13 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                 .blurBackdropSource(backdrop),
             contentAlignment = Alignment.TopCenter,
         ) {
+            CompositionLocalProvider(
+                LocalBackdrop provides null,
+                LocalPopupBackdrop provides null,
+                LocalRecordingBackdrops provides (LocalRecordingBackdrops.current + listOfNotNull(backdrop)),
+                LocalBackdropDepth provides (LocalBackdropDepth.current + if (backdrop != null) 1 else 0),
+                LocalInsideBackdropRecorder provides (LocalInsideBackdropRecorder.current || backdrop != null),
+            ) {
             SettingsScrollColumn(
                 scrollBehavior = scrollBehavior,
                 contentPadding = paddingValues,
@@ -407,6 +420,7 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                         launchSnackbar(FINAL_CLEAR_REDUNDANCY_MSG(cnt))
                     }
                 }
+            }
             }
         }
     }

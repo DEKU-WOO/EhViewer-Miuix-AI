@@ -797,7 +797,7 @@ fun SearchBarScreen(
                                         )
                                         if (it.hint != null) {
                                             Text(
-                                                text = it.hint!!,
+                                                text = it.hint.orEmpty(),
                                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                                 style = MiuixTheme.textStyles.body2,
                                             )

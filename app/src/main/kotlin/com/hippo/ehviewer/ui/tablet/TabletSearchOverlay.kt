@@ -199,7 +199,7 @@ internal fun TabletMorphingSearchPill(
         refractionAmount = 16.dp,
         highlight = LiquidGlassNavHighlight,
         containerColor = MiuixTheme.colorScheme.surfaceContainer,
-        enabled = hasSearch,
+        enabled = true,
         modifier = modifier
             .width(currentWidth)
             .height(TabletDockWidth),

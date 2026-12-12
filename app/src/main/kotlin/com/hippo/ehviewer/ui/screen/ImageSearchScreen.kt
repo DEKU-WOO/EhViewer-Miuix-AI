@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,6 +28,11 @@ import androidx.compose.ui.unit.dp
 import com.ehviewer.core.files.toOkioPath
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.ui.component.BlurredBar
+import com.ehviewer.core.ui.component.LocalBackdrop
+import com.ehviewer.core.ui.component.LocalBackdropDepth
+import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
+import com.ehviewer.core.ui.component.LocalPopupBackdrop
+import com.ehviewer.core.ui.component.LocalRecordingBackdrops
 import com.ehviewer.core.ui.component.blurBackdropSource
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
 import com.ehviewer.core.ui.util.readableWidth
@@ -106,6 +112,13 @@ fun AnimatedVisibilityScope.ImageSearchScreen(navigator: DestinationsNavigator) 
                 .blurBackdropSource(backdrop),
             contentAlignment = Alignment.TopCenter,
         ) {
+            CompositionLocalProvider(
+                LocalBackdrop provides null,
+                LocalPopupBackdrop provides null,
+                LocalRecordingBackdrops provides (LocalRecordingBackdrops.current + listOfNotNull(backdrop)),
+                LocalBackdropDepth provides (LocalBackdropDepth.current + if (backdrop != null) 1 else 0),
+                LocalInsideBackdropRecorder provides (LocalInsideBackdropRecorder.current || backdrop != null),
+            ) {
             Column(
                 modifier = Modifier
                     .readableWidth()
@@ -141,6 +154,7 @@ fun AnimatedVisibilityScope.ImageSearchScreen(navigator: DestinationsNavigator) 
                         )
                     }
                 }
+            }
             }
         }
     }

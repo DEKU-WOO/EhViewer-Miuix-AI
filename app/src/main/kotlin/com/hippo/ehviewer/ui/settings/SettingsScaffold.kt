@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -62,6 +63,13 @@ internal fun computeTabletSettingsSidePadding(availableWidth: Dp): Dp {
 }
 
 /**
+ * 仅向设置页独立 Popup 下拉菜单（`GlassDropdownPreference`）提供的受保护单向模糊源，
+ * 严禁与 `LocalPopupBackdrop` 混用，避免 `SettingsPageScaffold` 将正在被自身子树录制的
+ * `backdrop` 透传回录制源内部的 `LiquidGlassDialog` / `LiquidGlassBottomSheet` 弹窗消费。
+ */
+internal val LocalSettingsDropdownBackdrop = compositionLocalOf<Backdrop?> { null }
+
+/**
  * 设置页（一级主页 + 所有二级子页面）统一的 Scaffold 封装：
  * - 手机端（!isTablet）：100% 沿用原生 BlurredBar + TopAppBar，不改变任何边距与返回按钮行为；
  * - 平板大屏（isTablet）：
@@ -83,46 +91,59 @@ internal fun SettingsPageScaffold(
 ) {
     val isTablet = LocalWindowLayout.current.isTabletLayout
     val topBarColor = if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface
+    val guardedBackdrop = backdrop?.guarded()
 
-    CompositionLocalProvider(LocalPopupBackdrop provides backdrop) {
     if (!isTablet) {
         Scaffold(
             modifier = modifier.fillMaxSize(),
             topBar = {
-                BlurredBar(
-                    backdrop = backdrop,
-                    scrollBehavior = scrollBehavior,
-                ) {
-                    TopAppBar(
-                        title = title,
-                        navigationIcon = {
-                            if (showBackButton && onBack != null) {
-                                // 手机端二级设置页：与画廊详情页完全同款的独立正圆形液态玻璃返回钮
-                                GlassIconButton(
-                                    onClick = onBack,
-                                    modifier = Modifier.padding(start = 16.dp),
-                                    inheritTopBarMaterial = false,
-                                    backdrop = backdrop?.guarded(),
-                                    material = liquidGlassClearMaterial(),
-                                    size = LiquidGlassCircleButtonSize,
-                                    stroke = LiquidGlassNavHighlight,
-                                ) {
-                                    Icon(
-                                        imageVector = MiuixIcons.Back,
-                                        contentDescription = stringResource(id = R.string.desktop_a11y_back),
-                                        modifier = Modifier.size(LiquidGlassCircleButtonIconSize),
-                                    )
-                                }
-                            }
-                        },
-                        actions = actions,
+                CompositionLocalProvider(LocalPopupBackdrop provides backdrop) {
+                    BlurredBar(
+                        backdrop = backdrop,
                         scrollBehavior = scrollBehavior,
-                        color = topBarColor,
-                    )
+                    ) {
+                        TopAppBar(
+                            title = title,
+                            navigationIcon = {
+                                if (showBackButton && onBack != null) {
+                                    // 手机端二级设置页：与画廊详情页完全同款的独立正圆形液态玻璃返回钮
+                                    GlassIconButton(
+                                        onClick = onBack,
+                                        modifier = Modifier.padding(start = 16.dp),
+                                        inheritTopBarMaterial = false,
+                                        backdrop = guardedBackdrop,
+                                        material = liquidGlassClearMaterial(),
+                                        size = LiquidGlassCircleButtonSize,
+                                        stroke = LiquidGlassNavHighlight,
+                                    ) {
+                                        Icon(
+                                            imageVector = MiuixIcons.Back,
+                                            contentDescription = stringResource(id = R.string.desktop_a11y_back),
+                                            modifier = Modifier.size(LiquidGlassCircleButtonIconSize),
+                                        )
+                                    }
+                                }
+                            },
+                            actions = actions,
+                            scrollBehavior = scrollBehavior,
+                            color = topBarColor,
+                        )
+                    }
                 }
             },
-            floatingActionButton = floatingActionButton,
-            content = content,
+            floatingActionButton = {
+                CompositionLocalProvider(LocalPopupBackdrop provides backdrop) {
+                    floatingActionButton()
+                }
+            },
+            content = { paddingValues ->
+                CompositionLocalProvider(
+                    LocalPopupBackdrop provides null,
+                    LocalSettingsDropdownBackdrop provides guardedBackdrop,
+                ) {
+                    content(paddingValues)
+                }
+            },
         )
     } else {
         BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -133,26 +154,39 @@ internal fun SettingsPageScaffold(
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 topBar = {
-                    BlurredBar(
-                        backdrop = backdrop,
-                        scrollBehavior = scrollBehavior,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = titleBarHorizontalInset),
+                    CompositionLocalProvider(LocalPopupBackdrop provides backdrop) {
+                        BlurredBar(
+                            backdrop = backdrop,
+                            scrollBehavior = scrollBehavior,
                         ) {
-                            TopAppBar(
-                                title = title,
-                                actions = actions,
-                                scrollBehavior = scrollBehavior,
-                                color = topBarColor,
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = titleBarHorizontalInset),
+                            ) {
+                                TopAppBar(
+                                    title = title,
+                                    actions = actions,
+                                    scrollBehavior = scrollBehavior,
+                                    color = topBarColor,
+                                )
+                            }
                         }
                     }
                 },
-                floatingActionButton = floatingActionButton,
-                content = content,
+                floatingActionButton = {
+                    CompositionLocalProvider(LocalPopupBackdrop provides backdrop) {
+                        floatingActionButton()
+                    }
+                },
+                content = { paddingValues ->
+                    CompositionLocalProvider(
+                        LocalPopupBackdrop provides null,
+                        LocalSettingsDropdownBackdrop provides guardedBackdrop,
+                    ) {
+                        content(paddingValues)
+                    }
+                },
             )
 
             // 平板设置二级页独立左上角清透圆形玻璃返回按钮：
@@ -165,7 +199,7 @@ internal fun SettingsPageScaffold(
                         .statusBarsPadding()
                         .padding(start = TabletDockHorizontalMargin, top = 6.dp),
                     inheritTopBarMaterial = false,
-                    backdrop = backdrop?.guarded(),
+                    backdrop = guardedBackdrop,
                     material = liquidGlassClearMaterial(),
                     size = LiquidGlassCircleButtonSize,
                     stroke = LiquidGlassNavHighlight,
@@ -178,6 +212,5 @@ internal fun SettingsPageScaffold(
                 }
             }
         }
-    }
     }
 }

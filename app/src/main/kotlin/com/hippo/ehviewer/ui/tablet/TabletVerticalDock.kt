@@ -404,10 +404,16 @@ fun TabletVerticalDock(
             )
 
             // ── 筛选选项区 + 「以图搜图」原地向上拉伸变形卡片（位于最前台、竖向导航坞内侧、搜索胶囊正上方） ──
-            if (activeSearchSpec != null && hasFilter) {
+            var lastNonNullTabletFilter by remember { mutableStateOf(activeSearchSpec?.tabletFilter) }
+            val currentTabletFilter = activeSearchSpec?.tabletFilter
+            if (currentTabletFilter != null) {
+                lastNonNullTabletFilter = currentTabletFilter
+            }
+            val effectiveTabletFilter = currentTabletFilter ?: lastNonNullTabletFilter
+            if (activeSearchSpec != null && effectiveTabletFilter != null) {
                 val filterEdgeOffset = TabletDockWidth + TabletDockSearchGap
                 AnimatedVisibility(
-                    visible = searchExpanded,
+                    visible = searchExpanded && hasFilter,
                     enter = fadeIn(
                         animationSpec = tween(
                             durationMillis = TABLET_PANEL_OPEN_MS,
@@ -436,17 +442,20 @@ fun TabletVerticalDock(
                             bottom = TabletDockWidth + TabletSearchPanelsGap,
                         ),
                 ) {
-                    TabletFilterColumnWithMorphImageSearch(
-                        width = filterColWidth,
-                        backdrop = backdrop,
-                        tabletFilter = activeSearchSpec.tabletFilter!!,
-                        imageSearchExpanded = activeSearchSpec.imageSearchExpanded,
-                        onImageSearchExpandedChange = activeSearchSpec.onImageSearchExpandedChange,
-                        selectedImageUri = activeSearchSpec.selectedImageUri,
-                        onPickImage = activeSearchSpec.onPickImage,
-                        onStartImageSearch = activeSearchSpec.onStartImageSearch,
-                        onMeasuredHeightPx = { filterAreaHeightPx = it },
-                    )
+                    val safeFilter = activeSearchSpec.tabletFilter ?: lastNonNullTabletFilter
+                    if (safeFilter != null) {
+                        TabletFilterColumnWithMorphImageSearch(
+                            width = filterColWidth,
+                            backdrop = backdrop,
+                            tabletFilter = safeFilter,
+                            imageSearchExpanded = activeSearchSpec.imageSearchExpanded,
+                            onImageSearchExpandedChange = activeSearchSpec.onImageSearchExpandedChange,
+                            selectedImageUri = activeSearchSpec.selectedImageUri,
+                            onPickImage = activeSearchSpec.onPickImage,
+                            onStartImageSearch = activeSearchSpec.onStartImageSearch,
+                            onMeasuredHeightPx = { filterAreaHeightPx = it },
+                        )
+                    }
                 }
             }
 

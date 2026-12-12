@@ -450,7 +450,7 @@ fun SimpleMenuPreference(
     summary: String? = null,
     icon: ImageVector? = null,
     itemIcons: List<ImageVector>? = null,
-    backdrop: Backdrop? = LocalPopupBackdrop.current ?: LocalBackdrop.current,
+    backdrop: Backdrop? = LocalPopupBackdrop.current ?: LocalSettingsDropdownBackdrop.current ?: LocalBackdrop.current,
     enabled: Boolean = true,
 ) {
     GlassDropdownPreference(

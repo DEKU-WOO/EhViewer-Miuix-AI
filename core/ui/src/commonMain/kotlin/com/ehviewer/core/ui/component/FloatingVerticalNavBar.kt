@@ -144,7 +144,7 @@ fun FloatingVerticalNavCapsule(
     }
 
     val maxTabIndex = (tabsCount - 1).coerceAtLeast(0)
-    val currentSelectedIndex by rememberUpdatedState(selectedIndex.coerceIn(0, maxTabIndex))
+    val currentSelectedIndexState = rememberUpdatedState(selectedIndex.coerceIn(0, maxTabIndex))
     val updatedOnItemClick by rememberUpdatedState(onItemClick)
     val updatedOnBeforeItemClick by rememberUpdatedState(onBeforeItemClick)
 
@@ -154,13 +154,13 @@ fun FloatingVerticalNavCapsule(
 
     val holder = remember { VerticalDragHolder() }
     var totalDragPx by remember { mutableFloatStateOf(0f) }
-    var currentDragValue by remember { mutableFloatStateOf(currentSelectedIndex.toFloat()) }
-    var lastTickIndex by remember { mutableIntStateOf(currentSelectedIndex) }
+    var currentDragValue by remember { mutableFloatStateOf(currentSelectedIndexState.value.toFloat()) }
+    var lastTickIndex by remember { mutableIntStateOf(currentSelectedIndexState.value) }
 
     val dampedDragAnimation = remember(animationScope, tabsCount, density, stepPx) {
         DampedDragAnimation(
             animationScope = animationScope,
-            initialValue = currentSelectedIndex.toFloat(),
+            initialValue = currentSelectedIndexState.value.toFloat(),
             valueRange = 0f..maxTabIndex.toFloat(),
             visibilityThreshold = 0.001f,
             initialScale = 1f,
@@ -179,8 +179,9 @@ fun FloatingVerticalNavCapsule(
             },
             onDragStopped = {
                 val dropIndex = targetValue.fastRoundToInt().fastCoerceIn(0, maxTabIndex)
-                val isTapOnSameTab = (dropIndex == currentSelectedIndex) && (totalDragPx < touchSlopPx)
-                val isSwitched = dropIndex != currentSelectedIndex
+                val latestSelected = currentSelectedIndexState.value
+                val isTapOnSameTab = (dropIndex == latestSelected) && (totalDragPx < touchSlopPx)
+                val isSwitched = dropIndex != latestSelected
 
                 animateToValue(dropIndex.toFloat())
                 animationScope.launch {
@@ -225,7 +226,7 @@ fun FloatingVerticalNavCapsule(
     }
 
     LaunchedEffect(dampedDragAnimation) {
-        snapshotFlow { currentSelectedIndex }.collectLatest { index ->
+        snapshotFlow { currentSelectedIndexState.value }.collectLatest { index ->
             val coercedIndex = index.coerceIn(0, maxTabIndex)
             if (abs(dampedDragAnimation.value - coercedIndex.toFloat()) > 0.001f) {
                 dampedDragAnimation.animateToValue(coercedIndex.toFloat())
@@ -280,7 +281,7 @@ fun FloatingVerticalNavCapsule(
         derivedStateOf {
             dampedDragAnimation.pressProgress > 0.001f ||
                 gesturePosition?.value != null ||
-                abs(dampedDragAnimation.value - currentSelectedIndex.toFloat()) > 0.001f
+                abs(dampedDragAnimation.value - currentSelectedIndexState.value.toFloat()) > 0.001f
         }
     }
 
@@ -355,7 +356,7 @@ fun FloatingVerticalNavCapsule(
             verticalArrangement = Arrangement.spacedBy(itemGap),
         ) {
             items.forEachIndexed { index, item ->
-                val isSelected = index == currentSelectedIndex
+                val isSelected = index == currentSelectedIndexState.value
                 val tint = if (isSelected && (!isLiquidGlassMode || !activeBackdropSampling)) {
                     colors.activeContentColor
                 } else {
