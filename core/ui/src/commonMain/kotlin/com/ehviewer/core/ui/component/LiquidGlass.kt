@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -269,8 +270,10 @@ fun LiquidGlassBottomSheet(
     cornerRadius: Dp = 28.dp,
     maxWidth: Dp = 560.dp,
     maxHeightFraction: Float = 0.52f,
+    outsideMargin: DpSize = DpSize(12.dp, 12.dp),
     insideMargin: DpSize = DpSize(0.dp, 0.dp),
     enableWindowDim: Boolean = true,
+    constrainMaxWidth: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -288,18 +291,27 @@ fun LiquidGlassBottomSheet(
         Dp.Unspecified
     }
     val resolvedBackdrop = (LocalPopupBackdrop.current ?: LocalBackdrop.current).safeConsume()
+    val sheetModifier = if (constrainMaxWidth) {
+        modifier
+            .wrapContentWidth(Alignment.CenterHorizontally)
+            .widthIn(max = maxWidth)
+            .fillMaxWidth()
+            .heightIn(max = maxSheetHeight)
+    } else {
+        modifier
+            .fillMaxWidth()
+            .heightIn(max = maxSheetHeight)
+    }
     GlassDialog(
         show = show,
         onDismissRequest = onDismissRequest,
         backdrop = resolvedBackdrop,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(max = maxSheetHeight),
+        modifier = sheetModifier,
         enableWindowDim = enableWindowDim,
         largeScreen = false,
         maxWidth = maxWidth,
         cornerRadius = cornerRadius,
-        outsideMargin = DpSize(12.dp, 12.dp),
+        outsideMargin = outsideMargin,
         insideMargin = insideMargin,
         material = liquidGlassOverlayMaterial(dialog = true),
         stroke = currentOverlayHighlight(),

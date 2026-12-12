@@ -1,8 +1,10 @@
 package com.hippo.ehviewer.ui.reader
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -45,37 +47,48 @@ fun SettingsPager(isWebtoon: Boolean, modifier: Modifier = Modifier, onPageSelec
     } else {
         MiuixTheme.colorScheme.surfaceContainerHigh
     }
-    Column(modifier = modifier) {
-        TabRowWithContour(
-            tabs = tabTitles,
-            selectedTabIndex = pagerState.currentPage,
-            onTabSelected = { index ->
-                scope.launch { pagerState.springAnimateToPage(index) }
-            },
-            colors = TabRowDefaults.tabRowColors(
-                backgroundColor = tabContainerColor.copy(alpha = if (isDark) 0.42f else 0.55f),
-                contentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                selectedBackgroundColor = MiuixTheme.colorScheme.primary,
-                selectedContentColor = Color.White,
-            ),
-            height = 42.dp,
-            cornerRadius = 16.dp,
-            maxWidth = 240.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        )
-        HorizontalPager(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            state = pagerState,
-            verticalAlignment = Alignment.Top,
-        ) { page ->
-            when (page) {
-                0 -> ReaderModeSetting(isWebtoon)
-                1 -> ReaderGeneralSetting()
-                2 -> ColorFilterSetting()
+    val baseColors = MiuixTheme.colorScheme
+    val readableSecondary = baseColors.onSurface.copy(alpha = 0.82f)
+    val readerSheetColors = baseColors.copy(
+        onBackgroundVariant = readableSecondary,
+        onSurfaceVariantActions = readableSecondary,
+        onSurfaceVariantSummary = readableSecondary,
+        onSurfaceSecondary = readableSecondary,
+    )
+    MiuixTheme(colors = readerSheetColors) {
+        Column(modifier = modifier.wrapContentHeight()) {
+            TabRowWithContour(
+                tabs = tabTitles,
+                selectedTabIndex = pagerState.currentPage,
+                onTabSelected = { index ->
+                    scope.launch { pagerState.springAnimateToPage(index) }
+                },
+                colors = TabRowDefaults.tabRowColors(
+                    backgroundColor = tabContainerColor.copy(alpha = if (isDark) 0.42f else 0.55f),
+                    contentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    selectedBackgroundColor = MiuixTheme.colorScheme.primary,
+                    selectedContentColor = Color.White,
+                ),
+                height = 42.dp,
+                cornerRadius = 16.dp,
+                maxWidth = 240.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            )
+            HorizontalPager(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .animateContentSize(),
+                state = pagerState,
+                verticalAlignment = Alignment.Top,
+            ) { page ->
+                when (page) {
+                    0 -> ReaderModeSetting(isWebtoon)
+                    1 -> ReaderGeneralSetting()
+                    2 -> ColorFilterSetting()
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.reader
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,6 +15,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.ehviewer.core.ui.util.AdaptiveBreakpoints
@@ -45,15 +47,22 @@ fun WebtoonViewer(
     val items = pageLoader.pages
     val zoomableState = rememberZoomableState(zoomSpec = WebtoonZoomSpec)
     val density = LocalDensity.current
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val paddingPercent by Settings.webtoonSidePadding.collectAsState()
-    val sidePadding by remember(density) {
+    val sidePadding by remember(density, isLandscape) {
         snapshotFlow {
             with(density) {
                 val viewportWidth = lazyListState.layoutInfo.viewportSize.width
                 val configured = viewportWidth * paddingPercent / 100f
-                // 宽屏下限宽居中：用留白而不是约束列表宽度，点击导航区域才能继续覆盖全屏
-                val capped = (viewportWidth - AdaptiveBreakpoints.READING_MAX_WIDTH.toPx()) / 2f
-                maxOf(configured, capped).coerceAtLeast(0f).toDp()
+                if (isLandscape) {
+                    // 横屏宽屏下限宽居中：用留白而不是约束列表宽度，点击导航区域才能继续覆盖全屏
+                    val capped = (viewportWidth - AdaptiveBreakpoints.READING_MAX_WIDTH.toPx()) / 2f
+                    maxOf(configured, capped).coerceAtLeast(0f).toDp()
+                } else {
+                    // 竖屏下解除强制最大宽度限制，默认左右贴边撑满，仅按侧边填充百分比控制留白
+                    configured.coerceAtLeast(0f).toDp()
+                }
             }
         }
     }.collectAsState(0.dp)

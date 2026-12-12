@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -25,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -49,11 +49,10 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import arrow.core.Either
 import arrow.core.Either.Companion.catch
@@ -68,7 +67,9 @@ import com.ehviewer.core.ui.component.LocalPopupBackdrop
 import com.ehviewer.core.ui.component.LocalRecordingBackdrops
 import com.ehviewer.core.ui.component.blurBackdropSource
 import com.ehviewer.core.ui.component.rememberBlurBackdrop
+import com.ehviewer.core.ui.util.AdaptiveBreakpoints
 import com.ehviewer.core.ui.util.Await
+import com.ehviewer.core.ui.util.LocalWindowLayout
 import com.ehviewer.core.ui.util.asyncInVM
 import com.ehviewer.core.ui.util.rememberSystemUiController
 import com.ehviewer.core.ui.util.thenIf
@@ -322,11 +323,18 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isExiting: Bool
                         val blocked = page.status is PageStatus.Blocked
                         dialog { cont ->
                             fun dispose() = cont.resume(Unit)
+                            val windowLayout = LocalWindowLayout.current
+                            val sheetHorizontalMargin = if (windowLayout.isWide) 32.dp else 16.dp
+                            val sheetMaxHeightFraction = if (windowLayout.isLandscape) 0.78f else 0.62f
                             EhTheme(useDarkTheme = appDarkTheme) {
                                 CompositionLocalProvider(LocalBackdrop provides readerBackdrop, LocalPopupBackdrop provides readerBackdrop) {
                                     LiquidGlassBottomSheet(
                                         show = true,
                                         onDismissRequest = { dispose() },
+                                        maxWidth = AdaptiveBreakpoints.READER_BAR_MAX_WIDTH_DP.dp,
+                                        maxHeightFraction = sheetMaxHeightFraction,
+                                        outsideMargin = DpSize(sheetHorizontalMargin, 12.dp),
+                                        constrainMaxWidth = true,
                                     ) {
                                         ReaderPageSheetMeta(
                                         retry = { pageLoader.retryPage(page.index) },
@@ -462,27 +470,24 @@ fun ReaderScreen(pageLoader: PageLoader, info: BaseGalleryInfo?, isExiting: Bool
                             try {
                                 dialog { cont ->
                                     fun dispose() = cont.resume(Unit)
-                                    val density = LocalDensity.current
-                                    val containerSize = LocalWindowInfo.current.containerSize
-                                    val winWidthDp = with(density) { containerSize.width.toDp() }
-                                    val winHeightDp = with(density) { containerSize.height.toDp() }
-                                    val isShortLandscape = winWidthDp > winHeightDp && winHeightDp < 480.dp
-                                    val sheetHeight = if (isShortLandscape) {
-                                        (winHeightDp * 0.78f).coerceAtLeast(240.dp)
-                                    } else {
-                                        winHeightDp * 0.52f
-                                    }
+                                    val windowLayout = LocalWindowLayout.current
+                                    val sheetHorizontalMargin = if (windowLayout.isWide) 32.dp else 16.dp
+                                    val sheetMaxHeightFraction = if (windowLayout.isLandscape) 0.78f else 0.62f
                                     CompositionLocalProvider(LocalBackdrop provides readerBackdrop, LocalPopupBackdrop provides readerBackdrop) {
                                         LiquidGlassBottomSheet(
                                             show = true,
                                             onDismissRequest = { dispose() },
+                                            maxWidth = AdaptiveBreakpoints.READER_BAR_MAX_WIDTH_DP.dp,
+                                            maxHeightFraction = sheetMaxHeightFraction,
+                                            outsideMargin = DpSize(sheetHorizontalMargin, 12.dp),
                                             enableWindowDim = !isColorFilterTab,
+                                            constrainMaxWidth = true,
                                         ) {
                                             SettingsPager(
                                                 isWebtoon = isWebtoon,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .height(sheetHeight),
+                                                    .wrapContentHeight(),
                                             ) { page ->
                                                 isColorFilterTab = page == 2
                                             }
