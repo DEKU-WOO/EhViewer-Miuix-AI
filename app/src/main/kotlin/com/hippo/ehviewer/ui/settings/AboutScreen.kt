@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.fromHtml
@@ -38,7 +39,7 @@ import com.hippo.ehviewer.ui.destinations.LicenseScreenDestination
 import com.hippo.ehviewer.ui.destinations.UpdateScreenDestination
 import com.hippo.ehviewer.ui.main.NavigationIcon
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
-import com.hippo.ehviewer.util.AppConfig
+import com.hippo.ehviewer.util.addTextToClipboard
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootGraph
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -61,9 +62,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private const val REPO_URL = "https://github.com/${BuildConfig.REPO_NAME}"
 private const val RELEASE_URL = "$REPO_URL/releases"
 
-@Composable
 @Stable
-private fun versionCode() = "${BuildConfig.VERSION_NAME} (${BuildConfig.COMMIT_SHA})\n" + stringResource(R.string.settings_about_commit_time, AppConfig.commitTime)
+private fun versionSummary() = "${BuildConfig.VERSION_NAME} · 构建于 ${BuildConfig.BUILD_TIME} (${BuildConfig.GIT_HASH})"
 
 @Composable
 @Stable
@@ -74,6 +74,8 @@ private fun author() = AnnotatedString.fromHtml(stringResource(R.string.settings
 fun AnimatedVisibilityScope.AboutScreen(navigator: DestinationsNavigator) = Screen(navigator) {
     val scrollBehavior = MiuixScrollBehavior()
     val colorScheme = MiuixTheme.colorScheme
+    val context = LocalContext.current
+    val versionInfo = versionSummary()
     fun showDisclaimer() = launch {
         awaitConfirmationOrCancel(
             title = R.string.settings_about_disclaimer,
@@ -149,8 +151,13 @@ fun AnimatedVisibilityScope.AboutScreen(navigator: DestinationsNavigator) = Scre
                     )
                     Preference(
                         title = stringResource(id = R.string.settings_about_version),
-                        summary = versionCode(),
+                        summary = versionInfo,
                         icon = MiuixIcons.Notes,
+                        onClick = {
+                            with(context) {
+                                addTextToClipboard(versionInfo)
+                            }
+                        },
                     )
                 }
 

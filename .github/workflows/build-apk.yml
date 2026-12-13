@@ -39,14 +39,39 @@ jobs:
       - name: Build APK
         run: ./gradlew assembleDefaultDebug assembleDefaultRelease
 
+      - name: Prepare Versioned APKs
+        run: |
+          VERSION_TAG="1.20.0-r${{ github.run_number }}-ai"
+          mkdir -p dist-apk/debug dist-apk/release
+
+          DEBUG_APK=$(find app/build/outputs/apk/default/debug -maxdepth 1 -name '*-arm64-v8a-debug.apk' | head -n 1)
+          if [ -z "$DEBUG_APK" ]; then
+            DEBUG_APK=$(find app/build/outputs/apk/default/debug -maxdepth 1 -name '*.apk' | head -n 1)
+          fi
+          if [ -z "$DEBUG_APK" ]; then
+            echo "Error: Debug APK not found" >&2
+            exit 1
+          fi
+          cp "$DEBUG_APK" "dist-apk/debug/EhViewer-AI-${VERSION_TAG}-debug.apk"
+
+          RELEASE_APK=$(find app/build/outputs/apk/default/release -maxdepth 1 -name '*-arm64-v8a-release.apk' | head -n 1)
+          if [ -z "$RELEASE_APK" ]; then
+            RELEASE_APK=$(find app/build/outputs/apk/default/release -maxdepth 1 -name '*.apk' | head -n 1)
+          fi
+          if [ -z "$RELEASE_APK" ]; then
+            echo "Error: Release APK not found" >&2
+            exit 1
+          fi
+          cp "$RELEASE_APK" "dist-apk/release/EhViewer-AI-${VERSION_TAG}-release.apk"
+
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ehviewer-miuix-debug
-          path: app/build/outputs/apk/default/debug/*.apk
+          name: ehviewer-ai-1.20.0-r${{ github.run_number }}-ai-debug
+          path: dist-apk/debug/EhViewer-AI-1.20.0-r${{ github.run_number }}-ai-debug.apk
 
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: ehviewer-miuix-release
-          path: app/build/outputs/apk/default/release/*.apk
+          name: ehviewer-ai-1.20.0-r${{ github.run_number }}-ai-release
+          path: dist-apk/release/EhViewer-AI-1.20.0-r${{ github.run_number }}-ai-release.apk

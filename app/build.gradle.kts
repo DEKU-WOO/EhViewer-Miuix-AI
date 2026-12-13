@@ -1,5 +1,8 @@
 import com.mikepenz.aboutlibraries.plugin.DuplicateMode
 import com.mikepenz.aboutlibraries.plugin.DuplicateRule
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.regex.Pattern
 
 val isRelease: Boolean
@@ -54,19 +57,36 @@ android {
 
     val snapshot = !hasProperty("release")
 
+    val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+    val buildTime = ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
+        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+    val gitHash = System.getenv("GITHUB_SHA")?.take(7)?.takeIf { it.isNotBlank() }
+        ?: runCatching {
+            providers.exec {
+                commandLine = "git rev-parse --short=7 HEAD".split(' ')
+            }.standardOutput.asText.get().trim()
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+        ?: "unknown"
+
     defaultConfig {
         applicationId = "moe.tarsin.ehviewer"
-        versionCode = 180065
-        versionName = if (snapshot) {
-            "1.16.0-SNAPSHOT"
+        versionCode = if (ciRunNumber != null) {
+            1200000 + ciRunNumber
         } else {
-            "1.16.0"
+            1200000
+        }
+        versionName = if (ciRunNumber != null) {
+            "1.20.0-r$ciRunNumber-ai"
+        } else {
+            "1.20.0-local-ai"
         }
         buildConfigField("boolean", "SNAPSHOT", "$snapshot")
         buildConfigField("String", "RAW_VERSION_NAME", "\"$versionName\"")
         buildConfigField("String", "COMMIT_SHA", "\"$commitSha\"")
         buildConfigField("long", "COMMIT_TIME", commitTime)
         buildConfigField("String", "REPO_NAME", "\"$repoName\"")
+        buildConfigField("String", "BUILD_TIME", "\"$buildTime\"")
+        buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
         ndk {
             if (isRelease) {
                 abiFilters.addAll(supportedAbis)
@@ -81,7 +101,6 @@ android {
         create("default") {
             minSdk = 26
             applicationIdSuffix = ".ai"
-            versionNameSuffix = "-ai"
         }
         create("marshmallow") {
             applicationIdSuffix = ".m"
