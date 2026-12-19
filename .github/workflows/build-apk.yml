@@ -9,6 +9,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -75,3 +77,13 @@ jobs:
         with:
           name: ehviewer-ai-1.20.0-r${{ github.run_number }}-ai-release
           path: dist-apk/release/EhViewer-AI-1.20.0-r${{ github.run_number }}-ai-release.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: 1.20.0-r${{ github.run_number }}-ai
+          name: EhViewer-AI 1.20.0-r${{ github.run_number }}-ai
+          files: dist-apk/release/EhViewer-AI-1.20.0-r${{ github.run_number }}-ai-release.apk
+          draft: false
+          prerelease: false
+          generate_release_notes: true

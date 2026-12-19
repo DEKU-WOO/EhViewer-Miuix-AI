@@ -3,6 +3,7 @@ package com.hippo.ehviewer.ui.update
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +18,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.ui.component.BlurredBar
+import com.ehviewer.core.ui.component.LiquidGlassDialog
 import com.ehviewer.core.ui.component.LocalBackdrop
 import com.ehviewer.core.ui.component.LocalBackdropDepth
 import com.ehviewer.core.ui.component.LocalInsideBackdropRecorder
@@ -67,7 +72,11 @@ import com.hippo.ehviewer.ui.settings.Preference
 import com.hippo.ehviewer.ui.settings.SimpleMenuPreferenceInt
 import com.hippo.ehviewer.ui.settings.SwitchPreference
 import com.hippo.ehviewer.updater.AppUpdater
+import com.hippo.ehviewer.updater.GITHUB_REPO
 import com.hippo.ehviewer.updater.Release
+import com.hippo.ehviewer.updater.UpdateMirrorConfig
+import com.hippo.ehviewer.updater.UpdateMirrorOption
+import com.hippo.ehviewer.updater.normalizeMirrorPrefix
 import com.hippo.ehviewer.util.AppConfig
 import com.hippo.ehviewer.util.displayString
 import com.ramcosta.composedestinations.annotation.Destination
@@ -83,15 +92,17 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.RadioButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private const val REPO_URL = "https://github.com/${BuildConfig.REPO_NAME}"
+private const val REPO_URL = "https://github.com/$GITHUB_REPO"
 private const val RELEASES_URL = "$REPO_URL/releases"
 private const val ACTIONS_URL = "$REPO_URL/actions"
 
@@ -115,6 +126,7 @@ fun AnimatedVisibilityScope.UpdateScreen(navigator: DestinationsNavigator) = Scr
     var updateRelease by remember { mutableStateOf<Release?>(null) }
     var showDialog by remember { mutableStateOf(false) }
     var dialogRelease by remember { mutableStateOf<Release?>(null) }
+    var showMirrorDialog by remember { mutableStateOf(false) }
 
     fun performCheck(userInitiated: Boolean = false, forceCheck: Boolean = userInitiated) {
         if (isChecking) return
@@ -369,6 +381,27 @@ fun AnimatedVisibilityScope.UpdateScreen(navigator: DestinationsNavigator) = Scr
                                 title = stringResource(id = R.string.use_ci_update_channel),
                                 state = Settings.useCIUpdateChannel.asMutableState(),
                             )
+                            val useMirrorState = Settings.useMirror.asMutableState()
+                            val selectedMirrorId by Settings.selectedMirrorId.collectAsState()
+                            val customMirrorPrefix by Settings.customMirrorPrefix.collectAsState()
+                            val mirrorConfig = remember(useMirrorState.value, selectedMirrorId, customMirrorPrefix) {
+                                UpdateMirrorConfig(
+                                    useMirror = useMirrorState.value,
+                                    selectedMirror = UpdateMirrorOption.fromId(selectedMirrorId),
+                                    customMirrorPrefix = customMirrorPrefix,
+                                )
+                            }
+                            SwitchPreference(
+                                title = "使用镜像源",
+                                summary = "优先通过镜像加速检查与下载更新，失败时自动回退直连",
+                                state = useMirrorState,
+                            )
+                            BasicComponent(
+                                title = "镜像源",
+                                summary = mirrorConfig.activeMirrorDisplayName(),
+                                enabled = useMirrorState.value,
+                                onClick = { showMirrorDialog = true },
+                            )
                             SimpleMenuPreferenceInt(
                                 title = stringResource(id = R.string.auto_updates),
                                 entry = com.hippo.ehviewer.R.array.update_frequency,
@@ -490,6 +523,24 @@ fun AnimatedVisibilityScope.UpdateScreen(navigator: DestinationsNavigator) = Scr
                 },
             )
         }
+
+        if (showMirrorDialog) {
+            MirrorSelectionDialog(
+                show = showMirrorDialog,
+                initialMirror = UpdateMirrorOption.fromId(Settings.selectedMirrorId.value),
+                initialCustomPrefix = Settings.customMirrorPrefix.value,
+                onDismiss = { showMirrorDialog = false },
+                onConfirm = { option, customPrefix ->
+                    Settings.selectedMirrorId.value = option.id
+                    Settings.customMirrorPrefix.value = if (option == UpdateMirrorOption.CUSTOM) {
+                        normalizeMirrorPrefix(customPrefix)
+                    } else {
+                        customPrefix.trim()
+                    }
+                    showMirrorDialog = false
+                },
+            )
+        }
     }
 }
 
@@ -588,5 +639,85 @@ private fun UpdateHeroStatus(
             textAlign = textAlign,
             modifier = modifier,
         )
+    }
+}
+
+@Composable
+private fun MirrorSelectionDialog(
+    show: Boolean,
+    initialMirror: UpdateMirrorOption,
+    initialCustomPrefix: String,
+    onDismiss: () -> Unit,
+    onConfirm: (UpdateMirrorOption, String) -> Unit,
+) {
+    var selected by remember(show, initialMirror) { mutableStateOf(initialMirror) }
+    val customFieldState = rememberTextFieldState(initialCustomPrefix)
+
+    LiquidGlassDialog(
+        show = show,
+        onDismissRequest = onDismiss,
+        title = "选择镜像源",
+        summary = "优先使用所选镜像加速更新，失败时自动尝试其他镜像并回退直连",
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            UpdateMirrorOption.entries.forEach { option ->
+                val isSelected = selected == option
+                val subtitle = when (option) {
+                    UpdateMirrorOption.CUSTOM -> "手动填写反代前缀 URL（自动补全协议与末尾斜杠）"
+                    else -> option.defaultPrefix
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { selected = option }
+                        .padding(horizontal = 4.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = isSelected,
+                        onClick = null,
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = option.label,
+                            style = MiuixTheme.textStyles.body1,
+                            color = MiuixTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = subtitle,
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+            }
+            if (selected == UpdateMirrorOption.CUSTOM) {
+                Spacer(modifier = Modifier.height(8.dp))
+                TextField(
+                    state = customFieldState,
+                    label = "https://ghfast.top/",
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton(
+                    text = stringResource(android.R.string.cancel),
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = stringResource(android.R.string.ok),
+                    onClick = { onConfirm(selected, customFieldState.text.toString()) },
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
     }
 }

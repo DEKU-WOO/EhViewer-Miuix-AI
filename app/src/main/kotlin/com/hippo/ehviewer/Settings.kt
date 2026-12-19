@@ -137,6 +137,9 @@ object Settings : DataStorePreferences(null) {
     val useCIUpdateChannel = boolPref("ci_update_channel", BuildConfig.SNAPSHOT)
     val updateIntervalDays = intPref("update_interval_days", 7)
     val ignoredUpdateVersion = stringOrNullPref("ignored_update_version")
+    val useMirror = boolPref("update_use_mirror", true)
+    val selectedMirrorId = stringPref("update_selected_mirror_id", "ghfast")
+    val customMirrorPrefix = stringPref("update_custom_mirror_prefix", "")
 
     // AI Translation
     val aiTranslationEnabled = boolPref("ai_translation_enabled", false)
