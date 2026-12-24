@@ -8,7 +8,9 @@ import com.hippo.ehviewer.EhApplication.Companion.ktorClient
 import com.hippo.ehviewer.EhApplication.Companion.noRedirectKtorClient
 import com.hippo.ehviewer.Settings
 import com.hippo.ehviewer.client.executeAndParseAs
+import com.hippo.ehviewer.client.parseAs
 import com.hippo.ehviewer.util.AppConfig
+import com.hippo.ehviewer.util.bodyAsUtf8Text
 import com.hippo.ehviewer.util.copyTo
 import com.hippo.ehviewer.util.ensureSuccess
 import io.ktor.client.plugins.HttpTimeoutConfig
@@ -53,6 +55,9 @@ private data class UpdateCandidate(
     val urlType: String,
     val url: String,
 )
+
+private class RateLimitException(val statusCode: Int) :
+    IOException("HTTP $statusCode (GitHub API rate limit)")
 
 object AppUpdater {
     fun currentMirrorConfig(): UpdateMirrorConfig = UpdateMirrorConfig(
@@ -122,10 +127,11 @@ object AppUpdater {
         val mirrorConfig = currentMirrorConfig()
         val apiCandidates = buildMetadataCandidates(mirrorConfig)
         var lastError: Throwable? = null
+        var webFallbackAttempted = false
 
         for (candidate in apiCandidates) {
             val attempt = runSuspendCatching {
-                ghStatement(candidate.url).executeAndParseAs<GithubRelease>()
+                fetchGithubReleaseApi(candidate.url)
             }
             if (attempt.isSuccess) {
                 val release = attempt.getOrThrow()
@@ -142,28 +148,55 @@ object AppUpdater {
                 logcat(LOG_TAG, LogPriority.INFO) {
                     "检查更新通道失败 (${candidate.label} [${candidate.urlType}]): ${err?.message ?: err?.javaClass?.simpleName}"
                 }
+                if (err is RateLimitException && !webFallbackAttempted) {
+                    webFallbackAttempted = true
+                    logcat(LOG_TAG, LogPriority.INFO) {
+                        "检测到 GitHub API 匿名限流 (HTTP ${err.statusCode})，立即切换 releases/latest 网页重定向解析"
+                    }
+                    val webFallback = runSuspendCatching {
+                        fetchLatestReleaseViaWebRedirect(mirrorConfig)
+                    }
+                    if (webFallback.isSuccess) {
+                        val (label, release) = webFallback.getOrThrow()
+                        Settings.lastUpdateTime = now.epochSeconds
+                        val resolved = resolveRelease(release, curVersion, returnLatestIfNoUpdate)
+                        logcat(LOG_TAG, LogPriority.INFO) {
+                            "检查更新网页兜底成功 ($label [web-redirect]): 当前=$curVersion, 最新=${release.version}, 有更新=${compareVersions(release.version, curVersion) > 0}"
+                        }
+                        return resolved
+                    } else {
+                        val webErr = webFallback.exceptionOrNull()
+                        if (webErr is CancellationException) throw webErr
+                        logcat(LOG_TAG, LogPriority.INFO) {
+                            "检查更新网页兜底失败 [web-redirect]: ${webErr?.message ?: webErr?.javaClass?.simpleName}"
+                        }
+                        lastError = webErr ?: lastError
+                    }
+                }
             }
         }
 
         // 所有 API 通道失败时，回退到 GitHub 网页 releases/latest 重定向解析（禁止自动重定向）
-        val webFallback = runSuspendCatching {
-            fetchLatestReleaseViaWebRedirect(mirrorConfig)
-        }
-        if (webFallback.isSuccess) {
-            val (label, release) = webFallback.getOrThrow()
-            Settings.lastUpdateTime = now.epochSeconds
-            val resolved = resolveRelease(release, curVersion, returnLatestIfNoUpdate)
-            logcat(LOG_TAG, LogPriority.INFO) {
-                "检查更新网页兜底成功 ($label [web-redirect]): 当前=$curVersion, 最新=${release.version}, 有更新=${compareVersions(release.version, curVersion) > 0}"
+        if (!webFallbackAttempted) {
+            val webFallback = runSuspendCatching {
+                fetchLatestReleaseViaWebRedirect(mirrorConfig)
             }
-            return resolved
-        } else {
-            val webErr = webFallback.exceptionOrNull()
-            if (webErr is CancellationException) throw webErr
-            logcat(LOG_TAG, LogPriority.INFO) {
-                "检查更新网页兜底失败 [web-redirect]: ${webErr?.message ?: webErr?.javaClass?.simpleName}"
+            if (webFallback.isSuccess) {
+                val (label, release) = webFallback.getOrThrow()
+                Settings.lastUpdateTime = now.epochSeconds
+                val resolved = resolveRelease(release, curVersion, returnLatestIfNoUpdate)
+                logcat(LOG_TAG, LogPriority.INFO) {
+                    "检查更新网页兜底成功 ($label [web-redirect]): 当前=$curVersion, 最新=${release.version}, 有更新=${compareVersions(release.version, curVersion) > 0}"
+                }
+                return resolved
+            } else {
+                val webErr = webFallback.exceptionOrNull()
+                if (webErr is CancellationException) throw webErr
+                logcat(LOG_TAG, LogPriority.INFO) {
+                    "检查更新网页兜底失败 [web-redirect]: ${webErr?.message ?: webErr?.javaClass?.simpleName}"
+                }
+                lastError = webErr ?: lastError
             }
-            lastError = webErr ?: lastError
         }
 
         throw lastError ?: IOException("无法获取最新版本信息，请稍后重试")
@@ -306,6 +339,16 @@ object AppUpdater {
 
         throw lastError ?: IOException("安装包下载失败，请检查网络或切换镜像源")
     }
+
+    private suspend fun fetchGithubReleaseApi(url: String): GithubRelease =
+        ghStatement(url).execute { response ->
+            val code = response.status.value
+            if (code == 403 || code == 429) {
+                throw RateLimitException(code)
+            }
+            response.status.ensureSuccess()
+            response.bodyAsUtf8Text().parseAs<GithubRelease>()
+        }
 
     private fun buildMetadataCandidates(config: UpdateMirrorConfig): List<UpdateCandidate> =
         buildCandidates(config, LATEST_RELEASE_URL, api = true)

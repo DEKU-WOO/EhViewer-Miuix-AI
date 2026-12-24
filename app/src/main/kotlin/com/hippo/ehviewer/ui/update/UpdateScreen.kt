@@ -657,7 +657,7 @@ private fun MirrorSelectionDialog(
         show = show,
         onDismissRequest = onDismiss,
         title = "选择镜像源",
-        summary = "优先使用所选镜像加速更新，失败时自动尝试其他镜像并回退直连",
+        summary = "优先使用所选镜像加速更新，失败时自动回退直连",
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             UpdateMirrorOption.entries.forEach { option ->
@@ -696,7 +696,7 @@ private fun MirrorSelectionDialog(
                 Spacer(modifier = Modifier.height(8.dp))
                 TextField(
                     state = customFieldState,
-                    label = "https://ghfast.top/",
+                    label = "https://gh.52613484.xyz/",
                     lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth(),
                 )

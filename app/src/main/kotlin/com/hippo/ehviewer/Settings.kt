@@ -138,7 +138,7 @@ object Settings : DataStorePreferences(null) {
     val updateIntervalDays = intPref("update_interval_days", 7)
     val ignoredUpdateVersion = stringOrNullPref("ignored_update_version")
     val useMirror = boolPref("update_use_mirror", true)
-    val selectedMirrorId = stringPref("update_selected_mirror_id", "ghfast")
+    val selectedMirrorId = stringPref("update_selected_mirror_id", "cf_worker")
     val customMirrorPrefix = stringPref("update_custom_mirror_prefix", "")
 
     // AI Translation
