@@ -61,18 +61,30 @@ class AndroidFileSystem(context: Context) : FileSystem() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             source.openFileDescriptor("r").use { src ->
                 target.openFileDescriptor("wt").use { dst ->
-                    try {
-                        Os.sendfile(dst.fileDescriptor, src.fileDescriptor, Int64Ref(0), Long.MAX_VALUE)
-                        return
-                    } catch (_: ErrnoException) {}
+                    val offset = Int64Ref(0)
+                    val sourceSize = Os.fstat(src.fileDescriptor).st_size
+                    val sent = if (sourceSize > 0L) {
+                        try {
+                            // sendfile 单次上限 0x7ffff000 字节，一次传 Long.MAX_VALUE 会在更大输入上截断
+                            transferExactly(sourceSize, MAX_TRANSFER_CHUNK) { _, size ->
+                                Os.sendfile(dst.fileDescriptor, src.fileDescriptor, offset, size)
+                            }
+                            true
+                        } catch (_: ErrnoException) {
+                            false
+                        }
+                    } else {
+                        false
+                    }
+                    if (sent) return
                 }
             }
         }
 
-        // Fallback to transferTo if sendfile is not available or fails
+        // Pipe-backed SAF descriptors may report size 0, so copy to actual EOF in this path.
         source.inputStream().use { src ->
             target.outputStream().use { dst ->
-                src.channel.transferTo(0, Long.MAX_VALUE, dst.channel)
+                src.copyTo(dst)
             }
         }
     }

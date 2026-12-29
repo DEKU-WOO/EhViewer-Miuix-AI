@@ -146,6 +146,7 @@ import com.hippo.ehviewer.ui.tablet.isTabletLayout
 import com.hippo.ehviewer.ui.tools.DialogState
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
 import com.hippo.ehviewer.ui.tools.awaitInputText
+import com.hippo.ehviewer.ui.tools.ignoreDialogDismiss
 import com.hippo.ehviewer.ui.update.AppForegroundTracker
 import com.hippo.ehviewer.ui.update.UpdateDialog
 import com.hippo.ehviewer.ui.update.UpdateDownloadManager
@@ -318,17 +319,19 @@ class MainActivity : AppCompatActivity() {
             suspend fun DialogState.checkDownloadLocation() {
                 val valid = withIOContext { downloadLocation.isDirectory }
                 if (!valid) {
-                    awaitConfirmationOrCancel(
-                        confirmText = R.string.open_settings,
-                        title = R.string.warning,
-                        showCancelButton = false,
-                    ) {
-                        Text(
-                            text = stringResource(id = R.string.invalid_download_location),
-                            style = MiuixTheme.textStyles.title4,
-                        )
+                    ignoreDialogDismiss {
+                        awaitConfirmationOrCancel(
+                            confirmText = R.string.open_settings,
+                            title = R.string.warning,
+                            showCancelButton = false,
+                        ) {
+                            Text(
+                                text = stringResource(id = R.string.invalid_download_location),
+                                style = MiuixTheme.textStyles.title4,
+                            )
+                        }
+                        navigator.navigate(DownloadScreenDestination)
                     }
-                    navigator.navigate(DownloadScreenDestination)
                 }
             }
 
@@ -337,8 +340,8 @@ class MainActivity : AppCompatActivity() {
             if (!AppConfig.isBenchmark) {
                 val noNetwork = stringResource(R.string.no_network)
                 LaunchedEffect(Unit) {
-                    runCatching { checkDownloadLocation() }
-                    runCatching { checkAppLinkVerify() }
+                    runSuspendCatching { checkDownloadLocation() }
+                    runSuspendCatching { checkAppLinkVerify() }
                     if (hasNetwork) {
                         runSuspendCatching {
                             withIOContext {
@@ -776,43 +779,45 @@ class MainActivity : AppCompatActivity() {
             val hasUnverified = userState.hostToStateMap.values.any { it == DOMAIN_STATE_NONE }
             if (hasUnverified) {
                 var checked by mutableStateOf(false)
-                awaitConfirmationOrCancel(
-                    confirmText = R.string.open_settings,
-                    title = R.string.app_link_not_verified_title,
-                    onCancelButtonClick = {
-                        if (checked) Settings.appLinkVerifyTip = true
-                    },
-                ) {
-                    Column {
-                        Text(
-                            text = stringResource(id = R.string.app_link_not_verified_message),
-                            style = MiuixTheme.textStyles.title4,
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        LabeledCheckbox(
-                            modifier = Modifier.fillMaxWidth(),
-                            checked = checked,
-                            onCheckedChange = { checked = it },
-                            label = stringResource(id = R.string.dont_show_again),
-                            indication = null,
-                        )
+                ignoreDialogDismiss {
+                    awaitConfirmationOrCancel(
+                        confirmText = R.string.open_settings,
+                        title = R.string.app_link_not_verified_title,
+                        onCancelButtonClick = {
+                            if (checked) Settings.appLinkVerifyTip = true
+                        },
+                    ) {
+                        Column {
+                            Text(
+                                text = stringResource(id = R.string.app_link_not_verified_message),
+                                style = MiuixTheme.textStyles.title4,
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            LabeledCheckbox(
+                                modifier = Modifier.fillMaxWidth(),
+                                checked = checked,
+                                onCheckedChange = { checked = it },
+                                label = stringResource(id = R.string.dont_show_again),
+                                indication = null,
+                            )
+                        }
                     }
-                }
-                if (checked) {
-                    Settings.appLinkVerifyTip = true
-                }
-                try {
-                    val intent = Intent(
-                        android.provider.Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS,
-                        "package:$packageName".toUri(),
-                    )
-                    startActivity(intent)
-                } catch (_: Throwable) {
-                    val intent = Intent(
-                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        "package:$packageName".toUri(),
-                    )
-                    startActivity(intent)
+                    if (checked) {
+                        Settings.appLinkVerifyTip = true
+                    }
+                    try {
+                        val intent = Intent(
+                            android.provider.Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS,
+                            "package:$packageName".toUri(),
+                        )
+                        startActivity(intent)
+                    } catch (_: Throwable) {
+                        val intent = Intent(
+                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            "package:$packageName".toUri(),
+                        )
+                        startActivity(intent)
+                    }
                 }
             }
         }

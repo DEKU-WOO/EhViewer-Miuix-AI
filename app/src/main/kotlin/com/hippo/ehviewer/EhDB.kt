@@ -43,11 +43,15 @@ import com.hippo.ehviewer.client.EhEngine
 import com.hippo.ehviewer.download.DownloadManager
 import com.hippo.ehviewer.sync.SyncHistoryEntry
 import com.hippo.ehviewer.sync.VpsHistorySyncManager
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.Flow
 import okio.Path
 
+internal fun importDatabaseFileName(timestampMillis: Long, sequence: Long): String = "import-$timestampMillis-$sequence.db"
+
 object EhDB {
     private const val DB_NAME = "eh.db"
+    private val importSequence = AtomicLong()
     private val db = roomDb<EhDatabase>(DB_NAME) {
         addMigrations(Schema17to18())
     }
@@ -219,7 +223,7 @@ object EhDB {
         dao.fill(raw.position)
     }
 
-    suspend fun searchDownloadLabel(keyword: String, limit: Int) = db.downloadLabelDao().search("%$keyword%", limit)
+    suspend fun searchDownloadLabel(keyword: String, limit: Int) = db.downloadLabelDao().search(keyword, limit)
 
     suspend fun putDownloadArtist(gid: Long, artists: List<DownloadArtist>) {
         if (artists.isNotEmpty()) {
@@ -379,52 +383,58 @@ object EhDB {
         dbFile sendTo file
     }
 
-    suspend fun importDB(file: Path) = resourceScope {
-        val tempDBName = "tmp.db"
+    suspend fun importDB(file: Path) {
+        // Unique name: two imports must never share a stale temp database.
+        val tempDBName = importDatabaseFileName(System.currentTimeMillis(), importSequence.incrementAndGet())
         val dbFile = getDatabasePath(tempDBName)
-        file sendTo dbFile
-        val oldDB = resource {
-            roomDb<EhDatabase>(tempDBName) {
-                addMigrations(Schema17to18())
+        try {
+            resourceScope {
+                file sendTo dbFile
+                val oldDB = resource {
+                    roomDb<EhDatabase>(tempDBName) {
+                        addMigrations(Schema17to18())
+                    }
+                } release { db ->
+                    db.close()
+                }
+
+                db.galleryDao().insertOrIgnore(oldDB.galleryDao().list())
+                db.progressDao().insertOrIgnore(oldDB.progressDao().list())
+
+                val downloadLabelList = oldDB.downloadLabelDao().list()
+                DownloadManager.addDownloadLabel(downloadLabelList)
+
+                oldDB.downloadDirnameDao().list().let {
+                    importDownloadDirname(it)
+                }
+
+                val downloadInfoList = oldDB.downloadsDao().joinList().asReversed()
+                DownloadManager.addDownload(downloadInfoList)
+
+                val historyInfoList = oldDB.historyDao().list()
+                importHistoryInfo(historyInfoList)
+
+                val quickSearchList = oldDB.quickSearchDao().list()
+                val currentQuickSearchList = db.quickSearchDao().list()
+                val offset = currentQuickSearchList.size
+                val importList = quickSearchList.filter { newQS ->
+                    currentQuickSearchList.none { it.name == newQS.name }
+                }.onEachIndexed { index, q ->
+                    q.id = null
+                    q.position = index + offset
+                }
+                importQuickSearch(importList)
+
+                oldDB.localFavoritesDao().list().let {
+                    importLocalFavorites(it)
+                }
+
+                oldDB.filterDao().list().forEach {
+                    addFilter(it)
+                }
             }
-        } release { db ->
-            db.close()
-            dbFile.delete()
-        }
-
-        db.galleryDao().insertOrIgnore(oldDB.galleryDao().list())
-        db.progressDao().insertOrIgnore(oldDB.progressDao().list())
-
-        val downloadLabelList = oldDB.downloadLabelDao().list()
-        DownloadManager.addDownloadLabel(downloadLabelList)
-
-        oldDB.downloadDirnameDao().list().let {
-            importDownloadDirname(it)
-        }
-
-        val downloadInfoList = oldDB.downloadsDao().joinList().asReversed()
-        DownloadManager.addDownload(downloadInfoList)
-
-        val historyInfoList = oldDB.historyDao().list()
-        importHistoryInfo(historyInfoList)
-
-        val quickSearchList = oldDB.quickSearchDao().list()
-        val currentQuickSearchList = db.quickSearchDao().list()
-        val offset = currentQuickSearchList.size
-        val importList = quickSearchList.filter { newQS ->
-            currentQuickSearchList.none { it.name == newQS.name }
-        }.onEachIndexed { index, q ->
-            q.id = null
-            q.position = index + offset
-        }
-        importQuickSearch(importList)
-
-        oldDB.localFavoritesDao().list().let {
-            importLocalFavorites(it)
-        }
-
-        oldDB.filterDao().list().forEach {
-            addFilter(it)
+        } finally {
+            runCatching { dbFile.delete() }
         }
     }
 }

@@ -81,6 +81,7 @@ import eu.kanade.tachiyomi.util.view.setSecureScreen
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -100,6 +101,23 @@ import top.yukonga.miuix.kmp.icon.extended.Create
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.layout.DialogDefaults as MiuixDialogDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/**
+ * 标记用户主动取消或关闭对话框（返回键、点击遮罩、取消按钮），
+ * 与外部协程作用域取消（如页面销毁）区分开，避免吞掉结构化并发取消。
+ */
+class DialogDismissedException : CancellationException("Dialog dismissed")
+
+/**
+ * 仅忽略由 [DialogDismissedException] 触发的对话框关闭，保留其他协程取消传播。
+ */
+suspend inline fun ignoreDialogDismiss(crossinline block: suspend () -> Unit) {
+    try {
+        block()
+    } catch (_: DialogDismissedException) {
+        // 用户关闭对话框属于正常交互退出，不影响外层流程继续执行
+    }
+}
 
 fun interface ActionScope {
     fun onSelect(action: String, that: suspend () -> Unit)
@@ -517,7 +535,7 @@ suspend fun awaitConfirmationOrCancel(
     LiquidGlassDialog(
         show = true,
         modifier = Modifier,
-        onDismissRequest = { cont.cancel() },
+        onDismissRequest = { cont.cancel(DialogDismissedException()) },
         title = title?.let { stringResource(id = it) },
     ) {
         if (secure) {
@@ -538,7 +556,7 @@ suspend fun awaitConfirmationOrCancel(
                         text = stringResource(id = dismissText),
                         onClick = {
                             onCancelButtonClick()
-                            cont.cancel()
+                            cont.cancel(DialogDismissedException())
                         },
                         modifier = Modifier.weight(1f),
                     )
