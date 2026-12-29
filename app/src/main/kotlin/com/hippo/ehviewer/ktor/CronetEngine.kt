@@ -13,8 +13,9 @@ import android.os.Build
 import androidx.annotation.RequiresExtension
 import io.ktor.client.engine.HttpClientEngineBase
 import io.ktor.client.engine.callContext
+import io.ktor.client.network.sockets.SocketTimeoutException
+import io.ktor.client.plugins.ConnectTimeoutException
 import io.ktor.client.plugins.HttpTimeoutCapability
-import io.ktor.client.plugins.SocketTimeoutException
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
@@ -29,15 +30,132 @@ import io.ktor.utils.io.InternalAPI
 import io.ktor.utils.io.writeFully
 import io.ktor.utils.io.writer
 import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+
+internal class CronetRequestCompletion<T>(
+    private val continuation: CancellableContinuation<T>,
+) {
+    companion object {
+        private const val WAITING_FOR_RESPONSE = 0
+        private const val READING_RESPONSE = 1
+        private const val TIMED_OUT = 2
+        private const val TERMINAL = 3
+        const val CANCELLED_MESSAGE = "Cronet request was cancelled"
+    }
+
+    // At most one Cronet read is outstanding; the writer copies the chunk before reading again.
+    val chunks = Channel<ByteBuffer>(1)
+    private val activity = Channel<Unit>(Channel.CONFLATED)
+    private val timeoutPhase = AtomicInteger(WAITING_FOR_RESPONSE)
+
+    fun onResponseStarted(): Boolean {
+        if (!timeoutPhase.compareAndSet(WAITING_FOR_RESPONSE, READING_RESPONSE)) return false
+        activity.trySend(Unit)
+        return true
+    }
+
+    fun onReadCompleted(buffer: ByteBuffer): Boolean {
+        activity.trySend(Unit)
+        return chunks.trySend(buffer).isSuccess
+    }
+
+    suspend fun watchTimeout(
+        url: String,
+        connectTimeout: Long?,
+        socketTimeout: Long?,
+        cancelRequest: () -> Unit,
+    ) {
+        while (true) {
+            val phase = timeoutPhase.get()
+            if (phase == TIMED_OUT || phase == TERMINAL) return
+            val timeout = if (phase == WAITING_FOR_RESPONSE) connectTimeout else socketTimeout
+            val signalled = if (timeout == null) {
+                activity.receive()
+                true
+            } else {
+                withTimeoutOrNull(timeout) { activity.receive() } != null
+            }
+            if (!signalled) {
+                val expectedPhase = if (phase == WAITING_FOR_RESPONSE) WAITING_FOR_RESPONSE else READING_RESPONSE
+                if (!timeoutPhase.compareAndSet(expectedPhase, TIMED_OUT)) continue
+                val error = if (expectedPhase == WAITING_FOR_RESPONSE) {
+                    ConnectTimeoutException(url, timeout)
+                } else {
+                    SocketTimeoutException("Socket timeout after $timeout ms")
+                }
+                chunks.close(error)
+                if (expectedPhase == WAITING_FOR_RESPONSE) fail(error)
+                cancelRequest()
+                return
+            }
+        }
+    }
+
+    fun finish(): Boolean {
+        while (true) {
+            val phase = timeoutPhase.get()
+            if (phase == TIMED_OUT || phase == TERMINAL) return false
+            if (timeoutPhase.compareAndSet(phase, TERMINAL)) {
+                activity.trySend(Unit)
+                return true
+            }
+        }
+    }
+
+    fun cancel(cause: CancellationException): Boolean {
+        if (!finish()) return false
+        chunks.close(cause)
+        return continuation.cancel(cause)
+    }
+
+    fun onSucceeded(): Boolean {
+        if (!finish()) return false
+        chunks.close()
+        return true
+    }
+
+    fun onFailed(error: Throwable): Boolean {
+        if (!finish()) return false
+        chunks.close(error)
+        fail(error)
+        return true
+    }
+
+    @OptIn(InternalCoroutinesApi::class)
+    fun resume(value: T): Boolean {
+        val token = continuation.tryResume(value) ?: return false
+        continuation.completeResume(token)
+        return true
+    }
+
+    @OptIn(InternalCoroutinesApi::class)
+    fun fail(error: Throwable): Boolean {
+        val token = continuation.tryResumeWithException(error) ?: return false
+        continuation.completeResume(token)
+        return true
+    }
+
+    fun onCanceled(cause: CancellationException = CancellationException(CANCELLED_MESSAGE)): Boolean {
+        if (!finish()) return false
+        chunks.close(cause)
+        return continuation.cancel(cause)
+    }
+}
 
 class CronetEngine(override val config: CronetConfig) : HttpClientEngineBase("Cronet") {
     // Limit thread to 1 since we are async & non-blocking
@@ -56,49 +174,48 @@ class CronetEngine(override val config: CronetConfig) : HttpClientEngineBase("Cr
         callContext: CoroutineContext,
         data: HttpRequestData,
     ) = suspendCancellableCoroutine { continuation ->
+        val completion = CronetRequestCompletion(continuation)
         val requestTime = GMTDate()
-        val socketTimeout = data.getCapabilityOrNull(HttpTimeoutCapability)?.socketTimeoutMillis
-            ?.takeUnless { it == Long.MAX_VALUE }
+        // Detached from callContext.job: a structured child would keep the request job alive while
+        // the watchdog waits for its next activity signal.
+        val watchdogScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
         val callback = object : UrlRequest.Callback {
-            // There is only one outstanding read; its callback can always deposit one result.
-            val chunkChan = Channel<ByteBuffer>(1)
-
             override fun onRedirectReceived(request: UrlRequest, info: UrlResponseInfo, newLocationUrl: String) {
-                continuation.resume(
-                    info.toHttpResponseData(
-                        requestTime = requestTime,
-                        callContext = callContext,
-                    ),
-                )
                 // Redirects belong to Ktor, including cookie processing and policy.
+                if (completion.finish()) {
+                    completion.resume(
+                        info.toHttpResponseData(
+                            requestTime = requestTime,
+                            callContext = callContext,
+                        ),
+                    )
+                }
+                watchdogScope.cancel()
                 request.cancel()
             }
 
             override fun onResponseStarted(request: UrlRequest, info: UrlResponseInfo) {
-                continuation.resume(
+                if (!completion.onResponseStarted() || !continuation.isActive) {
+                    request.cancel()
+                    return
+                }
+                completion.resume(
                     info.toHttpResponseData(
                         requestTime = requestTime,
                         callContext = callContext,
                         responseBody = writer(callContext.job) {
+                            // Keep the buffer private to this request. After cancellation Cronet
+                            // may still be writing into it until its terminal callback arrives.
+                            val buffer = ByteBuffer.allocateDirect(32 * 1024)
                             try {
-                                // Keep the buffer private to this request. After cancellation Cronet
-                                // may still be writing into it until its terminal callback arrives.
-                                var buffer = ByteBuffer.allocateDirect(32 * 1024)
-                                while (true) {
-                                    request.read(buffer)
-                                    val chunk = if (socketTimeout != null) {
-                                        withTimeoutOrNull(socketTimeout) { chunkChan.receiveCatching() }
-                                            ?: throw SocketTimeoutException(data)
-                                    } else {
-                                        chunkChan.receiveCatching()
-                                    }
-                                    chunk.exceptionOrNull()?.let { throw it }
-                                    buffer = chunk.getOrNull() ?: break
-                                    buffer.flip()
-                                    channel.writeFully(buffer)
+                                request.read(buffer)
+                                completion.chunks.consumeEach { filled ->
+                                    filled.flip()
+                                    channel.writeFully(filled)
                                     channel.flush()
-                                    buffer.clear()
+                                    filled.clear()
+                                    request.read(filled)
                                 }
                             } catch (t: Throwable) {
                                 request.cancel()
@@ -110,41 +227,62 @@ class CronetEngine(override val config: CronetConfig) : HttpClientEngineBase("Cr
             }
 
             override fun onReadCompleted(request: UrlRequest, info: UrlResponseInfo, byteBuffer: ByteBuffer) {
-                chunkChan.trySend(byteBuffer)
-            }
-
-            override fun onSucceeded(request: UrlRequest, info: UrlResponseInfo) {
-                chunkChan.close()
-            }
-
-            override fun onFailed(request: UrlRequest, info: UrlResponseInfo?, error: HttpException) {
-                chunkChan.close(error)
-                if (continuation.isActive) {
-                    val cause = if (info == null && error is NetworkException && error.isImmediatelyRetryable &&
-                        error.errorCode in retryableNetworkErrors
-                    ) {
-                        RetryableConnectionFailure(error)
-                    } else {
-                        error
-                    }
-                    continuation.resumeWithException(cause)
+                // Never block a Cronet network thread: if the consumer cannot take the chunk the
+                // request is either cancelled or gone, so abort instead of stalling here.
+                if (!completion.onReadCompleted(byteBuffer)) {
+                    request.cancel()
                 }
             }
 
+            override fun onSucceeded(request: UrlRequest, info: UrlResponseInfo) {
+                completion.onSucceeded()
+                watchdogScope.cancel()
+            }
+
+            override fun onFailed(request: UrlRequest, info: UrlResponseInfo?, error: HttpException) {
+                val cause = if (info == null && error is NetworkException && error.isImmediatelyRetryable &&
+                    error.errorCode in retryableNetworkErrors
+                ) {
+                    RetryableConnectionFailure(error)
+                } else {
+                    error
+                }
+                completion.onFailed(cause)
+                watchdogScope.cancel()
+            }
+
             override fun onCanceled(request: UrlRequest, info: UrlResponseInfo?) {
-                chunkChan.close(CancellationException("Cronet request cancelled"))
+                completion.onCanceled()
+                watchdogScope.cancel()
             }
         }
 
-        client.newUrlRequestBuilder(data.url.toString(), executor, callback).apply {
+        val request = client.newUrlRequestBuilder(data.url.toString(), executor, callback).apply {
             setHttpMethod(data.method.value)
             data.headers.flattenForEach { key, value -> addHeader(key, value) }
             data.body.contentType?.let { addHeader(HttpHeaders.ContentType, it.toString()) }
             data.body.contentLength?.let { addHeader(HttpHeaders.ContentLength, it.toString()) }
             data.body.toUploadDataProvider()?.let { setUploadDataProvider(it, executor) }
-        }.build().apply {
-            start()
-            callContext.job.invokeOnCompletion { cancel() }
+        }.build()
+
+        request.start()
+        callContext.job.invokeOnCompletion { cause ->
+            watchdogScope.cancel()
+            if (cause is CancellationException) completion.cancel(cause)
+            request.cancel()
+        }
+
+        val timeoutConfig = data.getCapabilityOrNull(HttpTimeoutCapability)
+        val connectTimeout = timeoutConfig?.connectTimeoutMillis
+            ?.takeUnless { it == Long.MAX_VALUE }
+            ?.takeIf { it > 0 }
+        val socketTimeout = timeoutConfig?.socketTimeoutMillis
+            ?.takeUnless { it == Long.MAX_VALUE }
+            ?.takeIf { it > 0 }
+        if (connectTimeout != null || socketTimeout != null) {
+            watchdogScope.launch {
+                completion.watchTimeout(data.url.toString(), connectTimeout, socketTimeout, request::cancel)
+            }
         }
     }
 }

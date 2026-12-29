@@ -53,11 +53,9 @@ import com.hippo.ehviewer.jni.munmap
 import com.hippo.ehviewer.jni.rewriteGifSource
 import com.hippo.ehviewer.ktbuilder.execute
 import com.hippo.ehviewer.ktbuilder.imageRequest
-import java.nio.ByteBuffer
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.decrementAndFetch
 import kotlin.concurrent.atomics.updateAndFetch
-import okio.Path
 import splitties.init.appCtx
 
 class Image private constructor(image: CoilImage, private val src: ImageSource) {
@@ -82,8 +80,12 @@ class Image private constructor(image: CoilImage, private val src: ImageSource) 
     private fun recycle() {
         when (val image = innerImage!!) {
             is DrawableImage -> {
-                (image.drawable as? AnimatedWebPDrawable)?.dispose()
-                src.close()
+                val drawable = image.drawable as? AnimatedWebPDrawable
+                if (drawable == null) {
+                    src.close()
+                } else {
+                    drawable.dispose()
+                }
             }
             is BitmapImage -> image.bitmap.recycle()
         }
@@ -147,26 +149,12 @@ class Image private constructor(image: CoilImage, private val src: ImageSource) 
                 }
             }
             return Image(image, src).apply {
-                if (innerImage is BitmapImage) src.close()
+                // 普通 DrawableImage 仍要靠 source 懒解码；动画 WebP 已有独立输入并完成首帧解码
+                val drawable = (innerImage as? DrawableImage)?.drawable
+                if (drawable == null || drawable is AnimatedWebPDrawable) src.close()
             }
         }
     }
-}
-
-sealed interface ImageSource : AutoCloseable
-
-interface PathSource : ImageSource {
-    val source: Path
-    val type: String
-}
-
-interface ByteBufferSource : ImageSource {
-    val source: ByteBuffer
-}
-
-inline fun byteBufferSource(buffer: ByteBuffer, crossinline release: () -> Unit) = object : ByteBufferSource {
-    override val source = buffer
-    override fun close() = release()
 }
 
 external fun detectBorder(bitmap: Bitmap): IntArray

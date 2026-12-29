@@ -12,6 +12,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.ehviewer.core.i18n.R
 import com.hippo.ehviewer.ui.MainActivity
+import com.hippo.ehviewer.util.InternalIntentGuard
 
 /**
  * 进程内的前台标记。下载完成时据此决定「直接拉起安装」还是「发通知」，
@@ -66,9 +67,14 @@ internal object UpdateNotifications {
         if (!canNotify(context)) return
         ensureChannel(context)
 
+        val internalToken = if (installAction) InternalIntentGuard.persistentToken ?: return else null
+
         val openApp = Intent(context, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            if (installAction) action = ACTION_INSTALL_UPDATE
+            if (installAction) {
+                action = ACTION_INSTALL_UPDATE
+                putExtra(InternalIntentGuard.EXTRA_TOKEN, internalToken)
+            }
         }
         val contentIntent = PendingIntent.getActivity(
             context,

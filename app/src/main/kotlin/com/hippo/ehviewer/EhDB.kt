@@ -41,6 +41,7 @@ import com.ehviewer.core.model.GalleryInfo
 import com.hippo.ehviewer.client.AiTranslationManager
 import com.hippo.ehviewer.client.EhEngine
 import com.hippo.ehviewer.download.DownloadManager
+import com.hippo.ehviewer.download.isSafeDownloadDirname
 import com.hippo.ehviewer.sync.SyncHistoryEntry
 import com.hippo.ehviewer.sync.VpsHistorySyncManager
 import java.util.concurrent.atomic.AtomicLong
@@ -186,9 +187,14 @@ object EhDB {
         dao.deleteByKey(gid)
     }
 
-    private suspend fun importDownloadDirname(downloadDirnameList: List<DownloadDirname>) {
+    private suspend fun importDownloadDirname(downloadDirnameList: List<DownloadDirname>): Map<Long, String> {
         val dao = db.downloadDirnameDao()
-        dao.insertOrIgnore(downloadDirnameList)
+        dao.insertOrIgnore(safeDownloadDirnamesForImport(downloadDirnameList))
+        val importedGids = downloadDirnameList.asSequence().mapTo(mutableSetOf()) { it.gid }
+        return dao.list()
+            .asSequence()
+            .filter { it.gid in importedGids && isSafeDownloadDirname(it.dirname) }
+            .associate { it.gid to it.dirname }
     }
 
     val downloadsCountByLabel
@@ -404,11 +410,12 @@ object EhDB {
                 val downloadLabelList = oldDB.downloadLabelDao().list()
                 DownloadManager.addDownloadLabel(downloadLabelList)
 
-                oldDB.downloadDirnameDao().list().let {
-                    importDownloadDirname(it)
-                }
+                val importedDirnames = importDownloadDirname(oldDB.downloadDirnameDao().list())
 
-                val downloadInfoList = oldDB.downloadsDao().joinList().asReversed()
+                val downloadInfoList = normalizeDownloadInfosForImport(
+                    oldDB.downloadsDao().joinList().asReversed(),
+                    importedDirnames,
+                )
                 DownloadManager.addDownload(downloadInfoList)
 
                 val historyInfoList = oldDB.historyDao().list()
@@ -437,4 +444,13 @@ object EhDB {
             runCatching { dbFile.delete() }
         }
     }
+}
+
+internal fun safeDownloadDirnamesForImport(downloadDirnameList: List<DownloadDirname>): List<DownloadDirname> = downloadDirnameList.filter { isSafeDownloadDirname(it.dirname) }
+
+internal fun normalizeDownloadInfosForImport(
+    downloadInfoList: List<DownloadInfo>,
+    dirnameByGid: Map<Long, String>,
+): List<DownloadInfo> = downloadInfoList.map { info ->
+    info.copy(dirname = dirnameByGid[info.gid])
 }

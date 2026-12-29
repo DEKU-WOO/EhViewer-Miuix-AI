@@ -144,6 +144,7 @@ import com.hippo.ehviewer.ui.tablet.TabletDockNavItem
 import com.hippo.ehviewer.ui.tablet.TabletVerticalDock
 import com.hippo.ehviewer.ui.tablet.isTabletLayout
 import com.hippo.ehviewer.ui.tools.DialogState
+import com.hippo.ehviewer.ui.tools.IntentPolicy
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
 import com.hippo.ehviewer.ui.tools.awaitInputText
 import com.hippo.ehviewer.ui.tools.ignoreDialogDismiss
@@ -157,6 +158,7 @@ import com.hippo.ehviewer.ui.update.installUpdatePackage
 import com.hippo.ehviewer.ui.update.shouldPromptUpdate
 import com.hippo.ehviewer.updater.AppUpdater
 import com.hippo.ehviewer.util.AppConfig
+import com.hippo.ehviewer.util.InternalIntentGuard
 import com.hippo.ehviewer.util.addTextToClipboard
 import com.hippo.ehviewer.util.displayString
 import com.hippo.ehviewer.util.getParcelableExtraCompat
@@ -378,13 +380,31 @@ class MainActivity : AppCompatActivity() {
             }
 
             val cannotParse = stringResource(R.string.error_cannot_parse_the_url)
+            // 只有本应用自建的 intent 才能触发这些内部动作（下载页跳转、安装更新）
+            val restrictedInternalActions = remember {
+                setOf(
+                    DownloadService.ACTION_START_DOWNLOADSCENE,
+                    UpdateNotifications.ACTION_INSTALL_UPDATE,
+                )
+            }
+            // 外部 file:// 传入不得指向应用私有目录，否则借阅读器即可读走私有数据
+            val protectedDirs = remember {
+                val app = applicationContext
+                listOfNotNull(app.dataDir?.absolutePath, app.filesDir?.absolutePath, app.cacheDir?.absolutePath)
+            }
             LaunchedEffect(Unit) {
                 intentFlow.collect { intent ->
                     when (intent.action) {
                         Intent.ACTION_VIEW -> with(navigator) {
                             val uri = intent.data ?: return@collect
                             when (uri.scheme) {
-                                SCHEME_FILE -> navToReader(uri.path!!)
+                                SCHEME_FILE -> {
+                                    val path = uri.path ?: return@collect
+                                    if (IntentPolicy.isInsideAnyDir(path, protectedDirs)) {
+                                        return@collect
+                                    }
+                                    navToReader(path)
+                                }
                                 SCHEME_CONTENT -> navToReader(uri.toString())
                                 else -> {
                                     val url = uri.toString()
@@ -416,6 +436,15 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                         UpdateNotifications.ACTION_INSTALL_UPDATE -> {
+                            if (!IntentPolicy.isInternalIntentTrusted(
+                                    intent.action,
+                                    intent.getStringExtra(InternalIntentGuard.EXTRA_TOKEN),
+                                    InternalIntentGuard.persistentToken,
+                                    restrictedInternalActions,
+                                )
+                            ) {
+                                return@collect
+                            }
                             val file = UpdateDownloadManager.downloadedFile
                                 ?: File(AppConfig.tempDir.toFile(), "update.apk")
                             if (file.exists()) {
@@ -423,7 +452,17 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                         DownloadService.ACTION_START_DOWNLOADSCENE -> {
-                            val args = intent.getBundleExtra(DownloadService.ACTION_START_DOWNLOADSCENE_ARGS)!!
+                            if (!IntentPolicy.isInternalIntentTrusted(
+                                    intent.action,
+                                    intent.getStringExtra(InternalIntentGuard.EXTRA_TOKEN),
+                                    InternalIntentGuard.persistentToken,
+                                    restrictedInternalActions,
+                                )
+                            ) {
+                                return@collect
+                            }
+                            val args = intent.getBundleExtra(DownloadService.ACTION_START_DOWNLOADSCENE_ARGS)
+                                ?: return@collect
                             if (args.getString(DownloadService.KEY_ACTION) == DownloadService.ACTION_CLEAR_DOWNLOAD_SERVICE) {
                                 DownloadService.clear()
                             }
