@@ -40,3 +40,4 @@ EhViewer（E-Hentai 阅读器）的 Miuix/HyperOS 风格定制 fork，基于 Kot
 |---|---|
 | 用户文档（多语言） | `docs/README/` |
 | 更新日志 | `CHANGELOG.md` |
+| 上游仓库与同步红线 | `docs/UPSTREAMS.md` |
